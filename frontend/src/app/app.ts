@@ -10,6 +10,7 @@ import { RecetasService } from './services/recetas.service';
 import { ReportesService } from './services/reportes.service';
 import {
   Cita,
+  DocumentoClinico,
   ESTADOS_CITA,
   EstadoCita,
   EstadoCitaEnum,
@@ -329,6 +330,11 @@ export class AppComponent implements OnInit {
   anioCalendario = new Date().getFullYear();
   mesCalendario = new Date().getMonth();
   drawerCitaAbierta = false;
+  documentosCita: DocumentoClinico[] = [];
+  documentosCargando = false;
+  mensajeDocumentos = '';
+  categoriaDocumento = 'ResultadoExamen';
+  descripcionDocumento = '';
   busquedaAgenda = '';
   filtroMedicoAgenda = '';
   pacienteHistorialSeleccionado: number | null = null;
@@ -1241,6 +1247,78 @@ export class AppComponent implements OnInit {
     };
     this.drawerCitaAbierta = true;
     this.cargarRecetaActivaDeCita();
+    this.cargarDocumentosCita();
+  }
+
+  // ======================= DOCUMENTOS CLÍNICOS ===========================
+  archivoDocumento: File | null = null;
+
+  cargarDocumentosCita(): void {
+    const id = Number(this.citaDrawer?.citaID ?? 0);
+    if (!id) return;
+    this.documentosCargando = true;
+    this.citasService.getDocumentos(id).pipe(
+      catchError(() => of([] as DocumentoClinico[]))
+    ).subscribe((documentos) => {
+      this.documentosCita = documentos ?? [];
+      this.documentosCargando = false;
+    });
+  }
+
+  onArchivoDocumentoSeleccionado(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.archivoDocumento = input.files?.length ? input.files[0] : null;
+  }
+
+  subirDocumentoCita(): void {
+    const id = Number(this.citaDrawer?.citaID ?? 0);
+    if (!id || !this.archivoDocumento) {
+      this.mensajeDocumentos = 'Seleccione un archivo antes de subirlo.';
+      return;
+    }
+
+    this.mensajeDocumentos = 'Subiendo documento a CitasDB...';
+    this.citasService.subirDocumento(
+      id,
+      this.archivoDocumento,
+      this.categoriaDocumento,
+      this.descripcionDocumento,
+      this.citaDrawer?.nombreMedico
+    ).subscribe({
+      next: () => {
+        this.mensajeDocumentos = 'Documento guardado correctamente.';
+        this.archivoDocumento = null;
+        this.descripcionDocumento = '';
+        this.cargarDocumentosCita();
+      },
+      error: (err) => {
+        this.mensajeDocumentos = err?.error?.message ?? 'No se pudo subir el documento.';
+      }
+    });
+  }
+
+  eliminarDocumentoCita(documento: DocumentoClinico): void {
+    if (!documento?.documentoID) return;
+    this.citasService.eliminarDocumento(documento.documentoID).subscribe({
+      next: () => {
+        this.mensajeDocumentos = 'Documento eliminado.';
+        this.cargarDocumentosCita();
+      },
+      error: () => {
+        this.mensajeDocumentos = 'No se pudo eliminar el documento.';
+      }
+    });
+  }
+
+  urlDescargaDocumento(documentoId: number): string {
+    return this.citasService.urlDescargaDocumento(documentoId);
+  }
+
+  formatearTamanoDocumento(bytes: number): string {
+    if (!bytes) return '0 KB';
+    return bytes < 1024 * 1024
+      ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+      : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   cerrarDrawer(): void {

@@ -632,3 +632,48 @@
     grid-template-columns: 1fr;
   }
 }
+
+.documento-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  margin-top: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.documento-info {
+  display: grid;
+  gap: 3px;
+}
+
+.documento-info strong {
+  font-size: 12px;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.documento-info span {
+  font-size: 10px;
+  color: #64748b;
+}
+
+.documento-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.documento-actions .btn-clinical {
+  flex: 1 1 auto;
+  text-align: center;
+  text-decoration: none;
+  font-size: 11px;
+}
+
+.documentos-clinicos input[type='file'] {
+  padding: 8px 10px;
+  height: auto;
+}

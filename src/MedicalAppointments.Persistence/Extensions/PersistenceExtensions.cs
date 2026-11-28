@@ -18,6 +18,7 @@ public static class PersistenceExtensions
 
         services.AddScoped<ICitaRepository, CitaRepository>();
         services.AddScoped<IEstadoCitaRepository, EstadoCitaRepository>();
+        services.AddScoped<IDocumentoClinicoRepository, DocumentoClinicoRepository>();
 
         return services;
     }

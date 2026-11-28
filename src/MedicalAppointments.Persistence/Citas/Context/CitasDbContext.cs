@@ -9,6 +9,7 @@ public class CitasDbContext : DbContext
 
     public DbSet<Cita> Citas => Set<Cita>();
     public DbSet<EstadoCita> EstadosCita => Set<EstadoCita>();
+    public DbSet<DocumentoClinico> DocumentosClinicos => Set<DocumentoClinico>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

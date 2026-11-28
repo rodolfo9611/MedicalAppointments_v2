@@ -1,6 +1,9 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,7 +79,7 @@ public static class PersistenceProviderExtensions
             return;
 
         var tablasModelo = context.Model.GetEntityTypes()
-            .Select(entity => entity.GetTableName())
+            .Select(entity => entity.GetTableName()!)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -88,16 +91,53 @@ public static class PersistenceProviderExtensions
         if (existentes.Count == tablasModelo.Length)
             return;
 
-        if (existentes.Count > 0)
+        var faltan = tablasModelo.Where(table => !existentes.Contains(table))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (existentes.Count == 0)
         {
-            var faltan = tablasModelo.Where(table => !existentes.Contains(table));
-            throw new InvalidOperationException(
-                $"El modelo {context.GetType().Name} tiene tablas parciales en CitasDB. " +
-                $"Faltan: {string.Join(", ", faltan)}.");
+            var creator = context.GetService<IRelationalDatabaseCreator>();
+            await creator.CreateTablesAsync(cancellationToken);
+            return;
         }
 
-        var creator = context.GetService<IRelationalDatabaseCreator>();
-        await creator.CreateTablesAsync(cancellationToken);
+        // La BD ya existe y solo faltan tablas nuevas de este contexto (por ejemplo,
+        // al incorporar documentos clínicos). Generamos el SQL de esas tablas desde
+        // el propio modelo de EF para no destruir las tablas de los otros servicios.
+        var differ = context.GetService<IMigrationsModelDiffer>();
+        var generador = context.GetService<IMigrationsSqlGenerator>();
+        var modeloDiseno = context.GetService<IDesignTimeModel>().Model;
+        var modeloRelacional = modeloDiseno.GetRelationalModel();
+        var operaciones = differ.GetDifferences(null, modeloRelacional)
+            .Where(o => EsOperacionDeTablas(o, faltan))
+            .ToList();
+
+        if (operaciones.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"No se pudo generar el SQL de las tablas faltantes de {context.GetType().Name}: " +
+                $"{string.Join(", ", faltan)}.");
+        }
+
+        foreach (var comando in generador.Generate(operaciones, modeloDiseno))
+        {
+            await context.Database.ExecuteSqlRawAsync(comando.CommandText, cancellationToken);
+        }
+    }
+
+    private static bool EsOperacionDeTablas(MigrationOperation operacion, HashSet<string> tablas)
+    {
+        var nombre = operacion switch
+        {
+            CreateTableOperation o => o.Name,
+            CreateIndexOperation o => o.Table,
+            AddForeignKeyOperation o => o.Table,
+            AddPrimaryKeyOperation o => o.Table,
+            AddUniqueConstraintOperation o => o.Table,
+            _ => null
+        };
+
+        return nombre is not null && tablas.Contains(nombre);
     }
 
     private static async Task<HashSet<string>> ObtenerTablasExistentesAsync(

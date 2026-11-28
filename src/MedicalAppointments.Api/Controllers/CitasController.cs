@@ -2,12 +2,17 @@ using MediatR;
 using MedicalAppointments.Core.Citas.Commands.CreateCita;
 using MedicalAppointments.Core.Citas.Commands.CreateCitas;
 using MedicalAppointments.Core.Citas.Commands.DeleteCita;
+using MedicalAppointments.Core.Citas.Commands.EliminarDocumentoClinico;
+using MedicalAppointments.Core.Citas.Commands.SubirDocumentoClinico;
 using MedicalAppointments.Core.Citas.Commands.UpdateCita;
 using MedicalAppointments.Core.Citas.DTOs;
+using MedicalAppointments.Core.Citas.Queries.DescargarDocumentoClinico;
 using MedicalAppointments.Core.Citas.Queries.GetCitaById;
+using MedicalAppointments.Core.Citas.Queries.GetDocumentosClinicos;
 using MedicalAppointments.Core.Citas.Queries.GetCitaOneBy;
 using MedicalAppointments.Core.Citas.Queries.GetCitas;
 using MedicalAppointments.Core.Citas.Queries.GetCitasPaged;
+using MedicalAppointments.Domain.Citas.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Nuget.Persistence.Common;
 
@@ -155,5 +160,87 @@ public class CitasController : ControllerBase
         {
             return BadRequest(new HttpResponse<object> { Success = false, Message = ex.Message });
         }
+    }
+
+    /// <summary>Lista los documentos clínicos adjuntos a una cita, sin incluir el contenido binario.</summary>
+    [HttpGet("{citaId:long}/documentos")]
+    [ProducesResponseType(typeof(List<DocumentoClinicoDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDocumentos(long citaId)
+    {
+        var documentos = await _mediator.Send(new GetDocumentosClinicosQuery(citaId));
+        return Ok(documentos);
+    }
+
+    /// <summary>
+    /// Permite al médico adjuntar un resultado de examen u otro documento clínico a la cita.
+    /// El archivo se guarda en CitasDB; se aceptan PDF, imágenes, Word y TXT hasta 10 MB.
+    /// </summary>
+    [HttpPost("{citaId:long}/documentos")]
+    [ProducesResponseType(typeof(HttpResponse<DocumentoClinicoDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> SubirDocumento(
+        long citaId,
+        [FromForm] IFormFile archivo,
+        [FromForm] string? categoria = null,
+        [FromForm] string? descripcion = null,
+        [FromForm] string? nombreMedico = null,
+        [FromForm] int? usuarioCargaID = null)
+    {
+        if (archivo is null || archivo.Length == 0)
+            return BadRequest(new HttpResponse<object> { Success = false, Message = "Seleccione un archivo válido." });
+
+        using var stream = new MemoryStream();
+        await archivo.CopyToAsync(stream);
+
+        try
+        {
+            var documento = await _mediator.Send(new SubirDocumentoClinicoCommand(
+                citaId,
+                archivo.FileName,
+                archivo.ContentType,
+                categoria ?? "ResultadoExamen",
+                descripcion,
+                stream.ToArray(),
+                nombreMedico,
+                usuarioCargaID));
+
+            if (documento is null)
+                return NotFound();
+
+            return StatusCode(StatusCodes.Status201Created,
+                new HttpResponse<DocumentoClinicoDto>
+                {
+                    Success = true,
+                    Message = "Documento clínico cargado correctamente.",
+                    Data = documento
+                });
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return BadRequest(new HttpResponse<object> { Success = false, Message = ex.Message });
+        }
+    }
+
+    /// <summary>Descarga el archivo original de un documento clínico.</summary>
+    [HttpGet("documentos/{documentoId:long}/descargar")]
+    public async Task<IActionResult> DescargarDocumento(long documentoId)
+    {
+        var documento = await _mediator.Send(new DescargarDocumentoClinicoQuery(documentoId));
+        if (documento is null)
+            return NotFound();
+
+        return File(documento.Value.Contenido,
+            string.IsNullOrWhiteSpace(documento.Value.TipoContenido) ? "application/octet-stream" : documento.Value.TipoContenido,
+            documento.Value.NombreArchivo);
+    }
+
+    /// <summary>Elimina un documento clínico adjunto.</summary>
+    [HttpDelete("documentos/{documentoId:long}")]
+    public async Task<IActionResult> EliminarDocumento(long documentoId)
+    {
+        var eliminado = await _mediator.Send(new EliminarDocumentoClinicoCommand(documentoId));
+        return eliminado ? NoContent() : NotFound();
     }
 }

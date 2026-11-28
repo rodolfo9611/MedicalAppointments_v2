@@ -94,6 +94,19 @@ export interface UpdateCitaDto {
   reprogramacion?: ReprogramacionDto;
 }
 
+/** Metadatos de un documento clínico adjunto a una cita. */
+export interface DocumentoClinico {
+  documentoID: number;
+  citaID: number;
+  nombreArchivo: string;
+  tipoContenido: string;
+  categoria: string;
+  descripcion?: string;
+  tamanoBytes: number;
+  nombreMedico?: string;
+  fechaCarga: string;
+}
+
 export interface PagedResult<T> {
   data: T[];
   totalRecords: number;

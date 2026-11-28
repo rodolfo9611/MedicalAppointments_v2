@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   Cita,
+  DocumentoClinico,
   EstadoCita,
   PagedResult,
   UpdateCitaDto,
@@ -71,6 +72,28 @@ export class CitasService {
   // DELETE /api/Citas/{id}
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/Citas/${id}`);
+  }
+
+  // Documentos clínicos (resultados de exámenes) almacenados en CitasDB
+  getDocumentos(citaId: number): Observable<DocumentoClinico[]> {
+    return this.http.get<DocumentoClinico[]>(`${this.apiUrl}/Citas/${citaId}/documentos`);
+  }
+
+  subirDocumento(citaId: number, archivo: File, categoria: string, descripcion?: string, nombreMedico?: string) {
+    const body = new FormData();
+    body.append('archivo', archivo, archivo.name);
+    body.append('categoria', categoria);
+    if (descripcion?.trim()) body.append('descripcion', descripcion.trim());
+    if (nombreMedico?.trim()) body.append('nombreMedico', nombreMedico.trim());
+    return this.http.post(`${this.apiUrl}/Citas/${citaId}/documentos`, body);
+  }
+
+  urlDescargaDocumento(documentoId: number): string {
+    return `${this.apiUrl}/Citas/documentos/${documentoId}/descargar`;
+  }
+
+  eliminarDocumento(documentoId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/Citas/documentos/${documentoId}`);
   }
 
   // GET /api/EstadosCita

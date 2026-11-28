@@ -950,6 +950,41 @@
         </ng-template>
       </div>
 
+      <div class="drawer-section documentos-clinicos">
+        <h4>Resultados y documentos clínicos</h4>
+        <div class="drawer-hint">Adjunte resultados de exámenes u otros documentos. Se almacenan en CitasDB y quedan disponibles en el historial del paciente.</div>
+
+        <label>Categoría</label>
+        <select class="module-select full" [(ngModel)]="categoriaDocumento">
+          <option value="ResultadoExamen">Resultado de examen</option>
+          <option value="Imagen">Imagen clínica</option>
+          <option value="Informe">Informe médico</option>
+          <option value="Otro">Otro documento</option>
+        </select>
+        <label>Descripción (opcional)</label>
+        <input type="text" [(ngModel)]="descripcionDocumento" placeholder="Ej. Hemograma completo" />
+        <label>Archivo (PDF, imagen, Word o TXT · máx. 10 MB)</label>
+        <input type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.txt" (change)="onArchivoDocumentoSeleccionado($event)" />
+        <button class="btn-clinical primary full" (click)="subirDocumentoCita()">Subir documento</button>
+        <div *ngIf="mensajeDocumentos" class="info-banner">{{ mensajeDocumentos }}</div>
+
+        <div *ngIf="documentosCargando" class="drawer-hint">Cargando documentos...</div>
+        <div *ngIf="!documentosCargando && !documentosCita.length" class="drawer-hint">Aún no hay documentos adjuntos a esta cita.</div>
+
+        <div class="documento-item" *ngFor="let documento of documentosCita">
+          <div class="documento-info">
+            <strong>{{ documento.nombreArchivo }}</strong>
+            <span>{{ documento.categoria }} · {{ formatearTamanoDocumento(documento.tamanoBytes) }}</span>
+            <span *ngIf="documento.descripcion">{{ documento.descripcion }}</span>
+            <span>{{ formatearFechaCorta(documento.fechaCarga) }} · {{ documento.nombreMedico || 'Personal clínico' }}</span>
+          </div>
+          <div class="documento-actions">
+            <a class="btn-clinical ghost" [href]="urlDescargaDocumento(documento.documentoID)" target="_blank" rel="noopener">Descargar</a>
+            <button class="btn-clinical danger" (click)="eliminarDocumentoCita(documento)">Eliminar</button>
+          </div>
+        </div>
+      </div>
+
       <div class="drawer-section">
         <h4>Historial asociado</h4>
         <button class="btn-clinical ghost full" (click)="verHistorialClinico(cita)">Ver historial clínico del paciente</button>
