@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de arquitectura — MediCore</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  body { margin:0; font:15px/1.55 Segoe UI,system-ui,sans-serif; background:#f5f7fb; color:#16233a; }
+  header { background:linear-gradient(135deg,#0f2a4a,#175a8a); color:white; padding:26px 32px; }
+  header h1 { margin:0 0 6px; font-size:26px; }
+  header p { margin:0; opacity:.88; }
+  main { max-width:1400px; margin:auto; padding:24px 32px 60px; }
+  section { background:white; border:1px solid #dbe3ef; border-radius:14px; padding:20px 24px; margin-bottom:22px; box-shadow:0 4px 16px #0f2a4a0d; }
+  h2 { margin-top:0; font-size:20px; }
+  .mermaid { text-align:center; overflow:auto; }
+  .nota { background:#eef6ff; border-left:4px solid #2c7fb8; padding:10px 14px; border-radius:6px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th,td { border:1px solid #dbe3ef; padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#eef3fa; }
+  code { background:#eef3fa; padding:1px 5px; border-radius:4px; }
+  small { color:#5c6b82; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mapa de arquitectura y dependencias — MediCore</h1>
+  <p>25 proyectos .NET · 53 referencias de compilación · generado desde los .csproj y appsettings reales</p>
+</header>
+<main>
+  <section>
+    <h2>1. Dependencias de compilación</h2>
+    <p class="nota">Cada flecha significa “este proyecto referencia a este otro” en su archivo <code>.csproj</code>. Las librerías compartidas están a la derecha.</p>
+    <div class="mermaid">
+flowchart LR
+  subgraph LAYER_Citas["Citas / MedicalAppointments (núcleo)"]
+    MedicalAppointments_Api["MedicalAppointments.Api"]
+    MedicalAppointments_Core["MedicalAppointments.Core"]
+    MedicalAppointments_Domain["MedicalAppointments.Domain"]
+    MedicalAppointments_Infrastructure["MedicalAppointments.Infrastructure"]
+    MedicalAppointments_Persistence["MedicalAppointments.Persistence"]
+  end
+  subgraph LAYER_Pacientes["Microservicio de Pacientes"]
+    MicroservicioPacientes_Api["MicroservicioPacientes.Api"]
+    MicroservicioPacientes_Application["MicroservicioPacientes.Application"]
+    MicroservicioPacientes_Domain["MicroservicioPacientes.Domain"]
+    MicroservicioPacientes_Infrastructure["MicroservicioPacientes.Infrastructure"]
+  end
+  subgraph LAYER_Notificaciones["Notificaciones (API + Worker)"]
+    MedicalAppointments_Notifications_Api["MedicalAppointments.Notifications.Api"]
+    MedicalAppointments_Notifications_Application["MedicalAppointments.Notifications.Application"]
+    MedicalAppointments_Notifications_Domain["MedicalAppointments.Notifications.Domain"]
+    MedicalAppointments_Notifications_Persistence["MedicalAppointments.Notifications.Persistence"]
+    MedicalAppointments_Notifications_Worker["MedicalAppointments.Notifications.Worker"]
+  end
+  subgraph LAYER_Recetas["Recetas médicas"]
+    MedicalAppointments_RecetasMedicas_Api["MedicalAppointments.RecetasMedicas.Api"]
+    MedicalAppointments_RecetasMedicas_Application["MedicalAppointments.RecetasMedicas.Application"]
+    MedicalAppointments_RecetasMedicas_Domain["MedicalAppointments.RecetasMedicas.Domain"]
+    MedicalAppointments_RecetasMedicas_Persistence["MedicalAppointments.RecetasMedicas.Persistence"]
+  end
+  subgraph LAYER_Reportes["Reportes y dashboard"]
+    MedicalAppointments_Reportes_Api["MedicalAppointments.Reportes.Api"]
+    MedicalAppointments_Reportes_Application["MedicalAppointments.Reportes.Application"]
+    MedicalAppointments_Reportes_Domain["MedicalAppointments.Reportes.Domain"]
+    MedicalAppointments_Reportes_Infrastructure["MedicalAppointments.Reportes.Infrastructure"]
+  end
+  subgraph LAYER_Herramientas["Herramientas"]
+    SchemaScript["SchemaScript"]
+  end
+  subgraph LAYER_Nuggets["Librerías compartidas (Nuggets)"]
+    Nuget_Persistence["Nuget.Persistence"]
+    Nuget_Security["Nuget.Security"]
+  end
+
+  MicroservicioPacientes_Api --> MicroservicioPacientes_Application
+  MicroservicioPacientes_Api --> MicroservicioPacientes_Infrastructure
+  MicroservicioPacientes_Api --> Nuget_Persistence
+  MicroservicioPacientes_Api --> Nuget_Security
+  MicroservicioPacientes_Application --> MicroservicioPacientes_Domain
+  MicroservicioPacientes_Application --> Nuget_Persistence
+  MicroservicioPacientes_Infrastructure --> MicroservicioPacientes_Application
+  MicroservicioPacientes_Infrastructure --> MicroservicioPacientes_Domain
+  MicroservicioPacientes_Infrastructure --> Nuget_Persistence
+  MedicalAppointments_Api --> Nuget_Security
+  MedicalAppointments_Api --> MedicalAppointments_Core
+  MedicalAppointments_Api --> MedicalAppointments_Infrastructure
+  MedicalAppointments_Api --> MedicalAppointments_Persistence
+  MedicalAppointments_Core --> Nuget_Persistence
+  MedicalAppointments_Core --> MedicalAppointments_Domain
+  MedicalAppointments_Domain --> Nuget_Persistence
+  MedicalAppointments_Infrastructure --> MedicalAppointments_Core
+  MedicalAppointments_Persistence --> Nuget_Persistence
+  MedicalAppointments_Persistence --> MedicalAppointments_Core
+  MedicalAppointments_Notifications_Api --> Nuget_Security
+  MedicalAppointments_Notifications_Api --> MedicalAppointments_Notifications_Application
+  MedicalAppointments_Notifications_Api --> MedicalAppointments_Notifications_Domain
+  MedicalAppointments_Notifications_Api --> MedicalAppointments_Notifications_Persistence
+  MedicalAppointments_Notifications_Api --> MedicalAppointments_Notifications_Worker
+  MedicalAppointments_Notifications_Application --> Nuget_Persistence
+  MedicalAppointments_Notifications_Application --> MedicalAppointments_Notifications_Domain
+  MedicalAppointments_Notifications_Domain --> Nuget_Persistence
+  MedicalAppointments_Notifications_Persistence --> Nuget_Persistence
+  MedicalAppointments_Notifications_Persistence --> MedicalAppointments_Notifications_Domain
+  MedicalAppointments_Notifications_Worker --> Nuget_Security
+  MedicalAppointments_Notifications_Worker --> MedicalAppointments_Notifications_Application
+  MedicalAppointments_Notifications_Worker --> MedicalAppointments_Notifications_Domain
+  MedicalAppointments_Notifications_Worker --> MedicalAppointments_Notifications_Persistence
+  MedicalAppointments_RecetasMedicas_Api --> Nuget_Security
+  MedicalAppointments_RecetasMedicas_Api --> MedicalAppointments_RecetasMedicas_Application
+  MedicalAppointments_RecetasMedicas_Api --> MedicalAppointments_RecetasMedicas_Persistence
+  MedicalAppointments_RecetasMedicas_Application --> Nuget_Persistence
+  MedicalAppointments_RecetasMedicas_Application --> MedicalAppointments_RecetasMedicas_Domain
+  MedicalAppointments_RecetasMedicas_Domain --> Nuget_Persistence
+  MedicalAppointments_RecetasMedicas_Persistence --> Nuget_Persistence
+  MedicalAppointments_RecetasMedicas_Persistence --> MedicalAppointments_RecetasMedicas_Domain
+  MedicalAppointments_Reportes_Api --> Nuget_Security
+  MedicalAppointments_Reportes_Api --> MedicalAppointments_Reportes_Application
+  MedicalAppointments_Reportes_Api --> MedicalAppointments_Reportes_Infrastructure
+  MedicalAppointments_Reportes_Application --> MedicalAppointments_Reportes_Domain
+  MedicalAppointments_Reportes_Domain --> Nuget_Persistence
+  MedicalAppointments_Reportes_Infrastructure --> Nuget_Security
+  MedicalAppointments_Reportes_Infrastructure --> MedicalAppointments_Reportes_Domain
+  SchemaScript --> MicroservicioPacientes_Infrastructure
+  SchemaScript --> Nuget_Persistence
+  SchemaScript --> MedicalAppointments_Persistence
+  SchemaScript --> MedicalAppointments_Notifications_Persistence
+  SchemaScript --> MedicalAppointments_RecetasMedicas_Persistence
+    </div>
+  </section>
+  <section>
+    <h2>2. Arquitectura en ejecución</h2>
+    <p class="nota">Aquí las flechas son llamadas HTTP reales configuradas en <code>ApiUrls</code>, <code>CitasApiUrl</code> y <code>environment.ts</code>. El Worker no tiene puerto, pero consulta Citas y Pacientes.</p>
+    <div class="mermaid">
+flowchart LR
+  UI["Angular 20<br/>:4200"] -->|"/api"| CITAS
+  UI -->|"/api"| PAC
+  UI -->|"/api"| NOT
+  UI -->|"/api"| REC
+  UI -->|"/api"| REP
+
+  subgraph SV["Servicios .NET"]
+    CITAS["Citas + Auth API<br/>:5000"]
+    PAC["Pacientes API<br/>:5015"]
+    NOT["Notificaciones API<br/>:5100"]
+    WORKER["Notifications Worker<br/>sin puerto"]
+    REC["Recetas API<br/>:5200"]
+    REP["Reportes API<br/>:5300"]
+  end
+
+  CITAS -->|"ApiUrls:Pacientes"| PAC
+  NOT -->|"CitasApiUrl"| CITAS
+  NOT -->|"ApiUrls:Pacientes"| PAC
+  WORKER -->|"CitasApiUrl"| CITAS
+  WORKER -->|"ApiUrls:Pacientes"| PAC
+  REC -->|"ApiUrls:Citas"| CITAS
+  REC -->|"ApiUrls:Pacientes"| PAC
+  REC -->|"ApiUrls:Notificaciones"| NOT
+  REP -->|"ApiUrls:Citas"| CITAS
+  REP -->|"ApiUrls:Pacientes"| PAC
+  REP -->|"ApiUrls:Recetas"| REC
+  REP -->|"ApiUrls:Notificaciones"| NOT
+
+  SQL[("SQL Server<br/>CitasDB<br/>esquemas: seguridad, catalogos,<br/>citas, pacientes, notificaciones, recetas")]
+  CITAS --> SQL
+  PAC --> SQL
+  NOT --> SQL
+  WORKER --> SQL
+  REC --> SQL
+  REP --> SQL
+    </div>
+  </section>
+  <section>
+    <h2>3. Resumen por bloque</h2>
+    <table>
+      <tr><th>Bloque</th><th>Proyectos</th><th>Nombres</th></tr>
+      <tr><td>Citas / MedicalAppointments (núcleo)</td><td>5</td><td>MedicalAppointments.Api, MedicalAppointments.Core, MedicalAppointments.Domain, MedicalAppointments.Infrastructure, MedicalAppointments.Persistence</td></tr><tr><td>Microservicio de Pacientes</td><td>4</td><td>MicroservicioPacientes.Api, MicroservicioPacientes.Application, MicroservicioPacientes.Domain, MicroservicioPacientes.Infrastructure</td></tr><tr><td>Notificaciones (API + Worker)</td><td>5</td><td>MedicalAppointments.Notifications.Api, MedicalAppointments.Notifications.Application, MedicalAppointments.Notifications.Domain, MedicalAppointments.Notifications.Persistence, MedicalAppointments.Notifications.Worker</td></tr><tr><td>Recetas médicas</td><td>4</td><td>MedicalAppointments.RecetasMedicas.Api, MedicalAppointments.RecetasMedicas.Application, MedicalAppointments.RecetasMedicas.Domain, MedicalAppointments.RecetasMedicas.Persistence</td></tr><tr><td>Reportes y dashboard</td><td>4</td><td>MedicalAppointments.Reportes.Api, MedicalAppointments.Reportes.Application, MedicalAppointments.Reportes.Domain, MedicalAppointments.Reportes.Infrastructure</td></tr><tr><td>Herramientas</td><td>1</td><td>SchemaScript</td></tr><tr><td>Librerías compartidas (Nuggets)</td><td>2</td><td>Nuget.Persistence, Nuget.Security</td></tr>
+    </table>
+    <p><small>Fuente: <code>ProjectReference</code> de los .csproj y bloques <code>ApiUrls</code> de los appsettings.json. Sin instalación de herramientas externas.</small></p>
+  </section>
+</main>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', flowchart: { curve: 'basis' } });</script>
+</body>
+</html>
