@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tarjetas de servicios terminados — MediCore</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; width:1600px; font:16px/1.5 Segoe UI,system-ui,sans-serif; background:#f5f7fb; color:#16233a; }
+  header { background:linear-gradient(135deg,#0f2a4a,#175a8a); color:#fff; padding:28px 40px; }
+  header h1 { margin:0; font-size:34px; }
+  header p { margin:6px 0 0; opacity:.9; font-size:19px; }
+  .tablero { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; padding:30px 40px 18px; }
+  .tarjeta { height:262px; border:1px solid #dbe3ef; border-radius:16px; padding:20px 22px; background:linear-gradient(180deg,#fff,#f8fbff); box-shadow:0 6px 18px #0f2a4a12; }
+  .tarjeta .estado { display:inline-block; color:#fff; font-size:13px; font-weight:700; letter-spacing:.1em; padding:4px 12px; border-radius:999px; }
+  .tarjeta h3 { margin:12px 0 2px; font-size:24px; }
+  .tarjeta .puerto { color:#64748b; font-size:17px; margin-bottom:10px; }
+  .tarjeta ul { margin:0 0 12px; padding-left:22px; font-size:16px; }
+  .tarjeta li { margin-bottom:3px; }
+  .tarjeta code { font-size:14px; background:#eef3fa; padding:2px 6px; border-radius:4px; }
+  .pie { margin:0 40px 28px; padding:14px 18px; background:#eef6ff; border-left:5px solid #2c7fb8; border-radius:8px; font-size:17px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MediCore — servicios terminados</h1>
+  <p>Cada tarjeta es una pieza ya implementada en el repositorio · 25 proyectos .NET · 53 dependencias reales</p>
+</header>
+<div class="tablero">
+<div class="tarjeta"><span class="estado" style="background:#2563eb">HECHO</span><h3>Frontend Angular</h3><div class="puerto">:4200 · Consola de la clínica</div><ul><li>8 vistas clínicas</li><li>Agenda en 3 modos</li><li>Acceso por perfil</li></ul><code>frontend/src/app/</code></div><div class="tarjeta"><span class="estado" style="background:#1d4ed8">HECHO</span><h3>Citas + Auth API</h3><div class="puerto">:5000 · Agenda, login y reglas</div><ul><li>Login JWT y roles</li><li>Disponibilidad</li><li>Observabilidad</li></ul><code>src/MedicalAppointments.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#0891b2">HECHO</span><h3>Pacientes API</h3><div class="puerto">:5015 · Ficha del paciente</div><ul><li>Datos del paciente</li><li>Historial médico</li></ul><code>MicroservicioPacientes.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#0e7490">HECHO</span><h3>Notificaciones API</h3><div class="puerto">:5100 · Recordatorios</div><ul><li>Avisos automáticos</li><li>Cada 15 segundos</li></ul><code>Notifications.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#475569">HECHO</span><h3>Notifications Worker</h3><div class="puerto">sin puerto · Proceso en segundo plano</div><ul><li>Consulta Citas</li><li>Consulta Pacientes</li></ul><code>NotificationWorker.cs</code></div><div class="tarjeta"><span class="estado" style="background:#059669">HECHO</span><h3>Recetas API</h3><div class="puerto">:5200 · Recetas médicas</div><ul><li>Emisión de recetas</li><li>Anulación con historial</li><li>Impresión</li></ul><code>RecetasMedicas.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#16a34a">HECHO</span><h3>Reportes API</h3><div class="puerto">:5300 · Números de la clínica</div><ul><li>Dashboard</li><li>Tendencias</li><li>Métricas</li></ul><code>Reportes.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#7c3aed">HECHO</span><h3>SQL Server</h3><div class="puerto">CitasDB · Datos centralizados</div><ul><li>6 esquemas</li><li>Datos demo</li><li>Una sola base</li></ul><code>database/*.sql</code></div><div class="tarjeta"><span class="estado" style="background:#6d28d9">HECHO</span><h3>Nuggets compartidos</h3><div class="puerto">librerías · Base común</div><ul><li>Nuget.Security</li><li>Nuget.Persistence</li></ul><code>nuggets/</code></div>
+</div>
+<div class="pie">Evidencia: archivos <code>.csproj</code>, <code>appsettings.json</code> y <code>environment.ts</code>. Generado desde el código, sin datos inventados.</div>
+</body>
+</html>

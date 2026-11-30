@@ -15,6 +15,13 @@
   h2 { margin-top:0; font-size:20px; }
   .mermaid { text-align:center; overflow:auto; }
   .nota { background:#eef6ff; border-left:4px solid #2c7fb8; padding:10px 14px; border-radius:6px; }
+  .tarjetas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  .tarjeta { position:relative; border:1px solid #dbe3ef; border-radius:12px; padding:18px; background:linear-gradient(180deg,#fff,#f8fbff); }
+  .tarjeta .estado { display:inline-block; color:#fff; font-size:11px; font-weight:700; letter-spacing:.08em; padding:3px 10px; border-radius:999px; }
+  .tarjeta h3 { margin:10px 0 2px; font-size:17px; }
+  .tarjeta .puerto { color:#64748b; font-size:13px; margin-bottom:8px; }
+  .tarjeta ul { margin:0 0 10px; padding-left:18px; font-size:13px; }
+  .tarjeta code { font-size:12px; }
   table { border-collapse:collapse; width:100%; font-size:14px; }
   th,td { border:1px solid #dbe3ef; padding:8px 10px; text-align:left; vertical-align:top; }
   th { background:#eef3fa; }
@@ -171,7 +178,14 @@ flowchart LR
     </div>
   </section>
   <section>
-    <h2>3. Resumen por bloque</h2>
+    <h2>3. Tarjetas de servicios terminados</h2>
+    <p class="nota">Cada tarjeta es una pieza ya implementada: frontend, cinco APIs, Worker, SQL y librerías compartidas. La imagen descargable se generó desde este mismo bloque.</p>
+    <div class="tarjetas">
+      <div class="tarjeta"><span class="estado" style="background:#2563eb">HECHO</span><h3>Frontend Angular</h3><div class="puerto">:4200 · Consola de la clínica</div><ul><li>8 vistas clínicas</li><li>Agenda en 3 modos</li><li>Acceso por perfil</li></ul><code>frontend/src/app/</code></div><div class="tarjeta"><span class="estado" style="background:#1d4ed8">HECHO</span><h3>Citas + Auth API</h3><div class="puerto">:5000 · Agenda, login y reglas</div><ul><li>Login JWT y roles</li><li>Disponibilidad</li><li>Observabilidad</li></ul><code>src/MedicalAppointments.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#0891b2">HECHO</span><h3>Pacientes API</h3><div class="puerto">:5015 · Ficha del paciente</div><ul><li>Datos del paciente</li><li>Historial médico</li></ul><code>MicroservicioPacientes.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#0e7490">HECHO</span><h3>Notificaciones API</h3><div class="puerto">:5100 · Recordatorios</div><ul><li>Avisos automáticos</li><li>Cada 15 segundos</li></ul><code>Notifications.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#475569">HECHO</span><h3>Notifications Worker</h3><div class="puerto">sin puerto · Proceso en segundo plano</div><ul><li>Consulta Citas</li><li>Consulta Pacientes</li></ul><code>NotificationWorker.cs</code></div><div class="tarjeta"><span class="estado" style="background:#059669">HECHO</span><h3>Recetas API</h3><div class="puerto">:5200 · Recetas médicas</div><ul><li>Emisión de recetas</li><li>Anulación con historial</li><li>Impresión</li></ul><code>RecetasMedicas.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#16a34a">HECHO</span><h3>Reportes API</h3><div class="puerto">:5300 · Números de la clínica</div><ul><li>Dashboard</li><li>Tendencias</li><li>Métricas</li></ul><code>Reportes.Api/</code></div><div class="tarjeta"><span class="estado" style="background:#7c3aed">HECHO</span><h3>SQL Server</h3><div class="puerto">CitasDB · Datos centralizados</div><ul><li>6 esquemas</li><li>Datos demo</li><li>Una sola base</li></ul><code>database/*.sql</code></div><div class="tarjeta"><span class="estado" style="background:#6d28d9">HECHO</span><h3>Nuggets compartidos</h3><div class="puerto">librerías · Base común</div><ul><li>Nuget.Security</li><li>Nuget.Persistence</li></ul><code>nuggets/</code></div>
+    </div>
+  </section>
+  <section>
+    <h2>4. Resumen por bloque</h2>
     <table>
       <tr><th>Bloque</th><th>Proyectos</th><th>Nombres</th></tr>
       <tr><td>Citas / MedicalAppointments (núcleo)</td><td>5</td><td>MedicalAppointments.Api, MedicalAppointments.Core, MedicalAppointments.Domain, MedicalAppointments.Infrastructure, MedicalAppointments.Persistence</td></tr><tr><td>Microservicio de Pacientes</td><td>4</td><td>MicroservicioPacientes.Api, MicroservicioPacientes.Application, MicroservicioPacientes.Domain, MicroservicioPacientes.Infrastructure</td></tr><tr><td>Notificaciones (API + Worker)</td><td>5</td><td>MedicalAppointments.Notifications.Api, MedicalAppointments.Notifications.Application, MedicalAppointments.Notifications.Domain, MedicalAppointments.Notifications.Persistence, MedicalAppointments.Notifications.Worker</td></tr><tr><td>Recetas médicas</td><td>4</td><td>MedicalAppointments.RecetasMedicas.Api, MedicalAppointments.RecetasMedicas.Application, MedicalAppointments.RecetasMedicas.Domain, MedicalAppointments.RecetasMedicas.Persistence</td></tr><tr><td>Reportes y dashboard</td><td>4</td><td>MedicalAppointments.Reportes.Api, MedicalAppointments.Reportes.Application, MedicalAppointments.Reportes.Domain, MedicalAppointments.Reportes.Infrastructure</td></tr><tr><td>Herramientas</td><td>1</td><td>SchemaScript</td></tr><tr><td>Librerías compartidas (Nuggets)</td><td>2</td><td>Nuget.Persistence, Nuget.Security</td></tr>

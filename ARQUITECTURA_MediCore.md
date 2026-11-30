@@ -172,7 +172,25 @@ flowchart LR
 | Reportes | 5300 | `environment.ts` |
 | SQL Server | — | `ConnectionStrings:CitasDB` (local con `Trusted_Connection`) |
 
-## 3. Cómo se generó
+## 3. Tarjetas de servicios terminados
+
+Cada tarjeta representa una pieza **ya implementada** en el repositorio. El estado “HECHO” se obtiene de que el proyecto compila y el archivo de evidencia existe.
+
+| Servicio | Estado | Puerto / rol | Qué incluye | Evidencia |
+|---|---|---|---|---|
+| Frontend Angular | HECHO | :4200 | 8 vistas clínicas, Agenda en 3 modos, Acceso por perfil | `frontend/src/app/` |
+| Citas + Auth API | HECHO | :5000 | Login JWT y roles, Disponibilidad, Observabilidad | `src/MedicalAppointments.Api/` |
+| Pacientes API | HECHO | :5015 | Datos del paciente, Historial médico | `MicroservicioPacientes.Api/` |
+| Notificaciones API | HECHO | :5100 | Avisos automáticos, Cada 15 segundos | `Notifications.Api/` |
+| Notifications Worker | HECHO | sin puerto | Consulta Citas, Consulta Pacientes | `NotificationWorker.cs` |
+| Recetas API | HECHO | :5200 | Emisión de recetas, Anulación con historial, Impresión | `RecetasMedicas.Api/` |
+| Reportes API | HECHO | :5300 | Dashboard, Tendencias, Métricas | `Reportes.Api/` |
+| SQL Server | HECHO | CitasDB | 6 esquemas, Datos demo, Una sola base | `database/*.sql` |
+| Nuggets compartidos | HECHO | librerías | Nuget.Security, Nuget.Persistence | `nuggets/` |
+
+La versión visual de estas tarjetas está en `ARQUITECTURA_MediCore_Tarjetas.html` y su imagen en `ARQUITECTURA_MediCore_Tarjetas.png`.
+
+## 4. Cómo se generó
 
 1. Se recorrieron los 25 `.csproj` (excluyendo `bin`, `obj`, `node_modules`, `dist` y `.vs`).
 2. Se extrajeron los `ProjectReference` y `PackageReference` con `xml.etree.ElementTree`.
