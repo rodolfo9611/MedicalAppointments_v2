@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitectura y casos de uso — MediCore</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 Segoe UI,system-ui,sans-serif; background:#f5f7fb; color:#16233a; }
+  header { background:linear-gradient(135deg,#0f2a4a,#175a8a); color:#fff; padding:24px 32px; }
+  header h1 { margin:0 0 6px; font-size:26px; }
+  header p { margin:0; opacity:.9; }
+  main { max-width:1500px; margin:auto; padding:24px 32px 60px; }
+  section { background:#fff; border:1px solid #dbe3ef; border-radius:14px; padding:20px 24px; margin-bottom:22px; box-shadow:0 4px 16px #0f2a4a0d; }
+  h2 { margin:0 0 12px; font-size:20px; }
+  .nota { background:#eef6ff; border-left:4px solid #2c7fb8; padding:10px 14px; border-radius:6px; margin-bottom:16px; }
+  .mermaid { text-align:center; overflow:auto; }
+  .leyenda span { display:inline-block; margin:0 14px 8px 0; font-size:13px; }
+  .muestra { display:inline-block; width:14px; height:14px; margin-right:5px; vertical-align:-2px; border-radius:3px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th,td { border:1px solid #dbe3ef; padding:7px 9px; text-align:left; vertical-align:top; }
+  th { background:#eef3fa; }
+  code { background:#eef3fa; padding:1px 5px; border-radius:4px; font-size:12px; }
+  small { color:#5c6b82; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Arquitectura de la app — casos de uso — MediCore</h1>
+  <p>19 casos de uso · 30 endpoints verificados · 6 procesos · 4 perfiles reales</p>
+</header>
+<main>
+  <section>
+    <h2>Diagrama de arquitectura y casos de uso</h2>
+    <p class="nota">Cada óvalo existe en un controlador real. Cada actor es un perfil definido en el código. La base es la misma `CitasDB` con esquemas <code>seguridad</code> y <code>clinica</code>.</p>
+    <div class="leyenda">
+      <span><i class="muestra" style="background:#dbeafe;border:2px solid #1d4ed8"></i>Actor</span>
+      <span><i class="muestra" style="background:#fff;border:1px solid #64748b"></i>Caso de uso</span>
+      <span><i class="muestra" style="background:#0f2a4a"></i>Microservicio</span>
+      <span><i class="muestra" style="background:#f3e8ff;border:2px solid #7c3aed"></i>Base de datos</span>
+    </div>
+    <div class="mermaid">
+flowchart LR
+  A_REC[/"Recepción"/]
+  A_MED[/"Doctor"/]
+  A_ADM[/"Administración"/]
+  A_AUTO[/"Proceso automático"/]
+  subgraph SG_CITAS["Citas + Auth API · :5000"]
+    direction TB
+    U_LOGIN(["Iniciar sesión"])
+    U_AGENDA(["Gestionar agenda"])
+    U_DISP(["Consultar disponibilidad"])
+    U_HORARIO(["Validar horario"])
+    U_FLUJO(["Registrar flujo de cita"])
+    U_DOC(["Adjuntar y descargar documentos"])
+    U_OBS(["Ver métricas e incidentes"])
+    S_CITAS["Citas + Auth API"]
+    U_LOGIN --- S_CITAS
+    U_AGENDA --- S_CITAS
+    U_DISP --- S_CITAS
+    U_HORARIO --- S_CITAS
+    U_FLUJO --- S_CITAS
+    U_DOC --- S_CITAS
+    U_OBS --- S_CITAS
+  end
+  subgraph SG_PAC["Pacientes API · :5015"]
+    direction TB
+    U_PAC_ALTA(["Registrar paciente"])
+    U_PAC_FICHA(["Consultar ficha e historial"])
+    U_PAC_EVENTO(["Registrar evento clínico"])
+    S_PAC["Pacientes API"]
+    U_PAC_ALTA --- S_PAC
+    U_PAC_FICHA --- S_PAC
+    U_PAC_EVENTO --- S_PAC
+  end
+  subgraph SG_NOT["Notificaciones API · :5100"]
+    direction TB
+    U_NOT_ALTA(["Registrar y consultar notificaciones"])
+    U_NOT_REINTENTAR(["Reintentar envío"])
+    S_NOT["Notificaciones API"]
+    U_NOT_ALTA --- S_NOT
+    U_NOT_REINTENTAR --- S_NOT
+  end
+  subgraph SG_WORKER["Notifications Worker · sin puerto"]
+    direction TB
+    U_AUTO_NOT(["Generar y enviar recordatorios cada 15 s"])
+    S_WORKER["Notifications Worker"]
+    U_AUTO_NOT --- S_WORKER
+  end
+  subgraph SG_RECETAS["Recetas API · :5200"]
+    direction TB
+    U_REC_EMITIR(["Emitir receta"])
+    U_REC_HIST(["Consultar historial de recetas"])
+    U_REC_ANULAR(["Anular receta"])
+    U_REC_IMPRIMIR(["Imprimir receta"])
+    S_RECETAS["Recetas API"]
+    U_REC_EMITIR --- S_RECETAS
+    U_REC_HIST --- S_RECETAS
+    U_REC_ANULAR --- S_RECETAS
+    U_REC_IMPRIMIR --- S_RECETAS
+  end
+  subgraph SG_REPORTES["Reportes API · :5300"]
+    direction TB
+    U_DASH(["Ver dashboard"])
+    U_REPORTES(["Consultar reportes"])
+    S_REPORTES["Reportes API"]
+    U_DASH --- S_REPORTES
+    U_REPORTES --- S_REPORTES
+  end
+  SQL[("CitasDB<br/>esquemas: seguridad · clinica")]
+  S_CITAS --> SQL
+  S_PAC --> SQL
+  S_NOT --> SQL
+  S_WORKER --> SQL
+  S_RECETAS --> SQL
+  S_REPORTES --> SQL
+  A_REC --> U_LOGIN
+  A_MED --> U_LOGIN
+  A_ADM --> U_LOGIN
+  A_REC --> U_AGENDA
+  A_MED --> U_AGENDA
+  A_ADM --> U_AGENDA
+  A_REC --> U_DISP
+  A_MED --> U_DISP
+  A_ADM --> U_DISP
+  A_REC --> U_HORARIO
+  A_MED --> U_HORARIO
+  A_ADM --> U_HORARIO
+  A_REC --> U_FLUJO
+  A_MED --> U_FLUJO
+  A_ADM --> U_FLUJO
+  A_MED --> U_DOC
+  A_ADM --> U_DOC
+  A_ADM --> U_OBS
+  A_REC --> U_PAC_ALTA
+  A_MED --> U_PAC_ALTA
+  A_ADM --> U_PAC_ALTA
+  A_REC --> U_PAC_FICHA
+  A_MED --> U_PAC_FICHA
+  A_ADM --> U_PAC_FICHA
+  A_MED --> U_PAC_EVENTO
+  A_ADM --> U_PAC_EVENTO
+  A_MED --> U_NOT_ALTA
+  A_ADM --> U_NOT_ALTA
+  A_MED --> U_NOT_REINTENTAR
+  A_ADM --> U_NOT_REINTENTAR
+  A_AUTO --> U_AUTO_NOT
+  A_MED --> U_REC_EMITIR
+  A_ADM --> U_REC_EMITIR
+  A_MED --> U_REC_HIST
+  A_ADM --> U_REC_HIST
+  A_MED --> U_REC_ANULAR
+  A_ADM --> U_REC_ANULAR
+  A_MED --> U_REC_IMPRIMIR
+  A_ADM --> U_REC_IMPRIMIR
+  A_ADM --> U_DASH
+  A_ADM --> U_REPORTES
+
+  classDef actor fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#0f2a4a;
+  classDef caso fill:#ffffff,stroke:#64748b,stroke-width:1px,color:#16233a;
+  classDef servicio fill:#0f2a4a,stroke:#0f2a4a,color:#ffffff,stroke-width:2px;
+  classDef db fill:#f3e8ff,stroke:#7c3aed,stroke-width:2px,color:#4c1d95;
+  class A_REC,A_MED,A_ADM,A_AUTO actor;
+  class U_LOGIN,U_AGENDA,U_DISP,U_HORARIO,U_FLUJO,U_DOC,U_OBS,U_PAC_ALTA,U_PAC_FICHA,U_PAC_EVENTO,U_NOT_ALTA,U_NOT_REINTENTAR,U_AUTO_NOT,U_REC_EMITIR,U_REC_HIST,U_REC_ANULAR,U_REC_IMPRIMIR,U_DASH,U_REPORTES caso;
+  class S_CITAS,S_PAC,S_NOT,S_WORKER,S_RECETAS,S_REPORTES servicio;
+  class SQL db;
+    </div>
+  </section>
+  <section>
+    <h2>Casos por perfil</h2>
+    <table><tr><th>Perfil</th><th>Casos de uso</th><th>Evidencia</th></tr>
+    <tr><td>Recepción</td><td>Iniciar sesión, Gestionar agenda, Consultar disponibilidad, Validar horario, Registrar flujo de cita, Registrar paciente, Consultar ficha e historial</td><td>Recepcionista · vistaPermitida: solo agenda</td></tr><tr><td>Doctor</td><td>Iniciar sesión, Gestionar agenda, Consultar disponibilidad, Validar horario, Registrar flujo de cita, Adjuntar y descargar documentos, Registrar paciente, Consultar ficha e historial, Registrar evento clínico, Registrar y consultar notificaciones, Reintentar envío, Emitir receta, Consultar historial de recetas, Anular receta, Imprimir receta</td><td>Medico · agenda, pacientes, historial, recetas, notificaciones</td></tr><tr><td>Administración</td><td>Iniciar sesión, Gestionar agenda, Consultar disponibilidad, Validar horario, Registrar flujo de cita, Adjuntar y descargar documentos, Ver métricas e incidentes, Registrar paciente, Consultar ficha e historial, Registrar evento clínico, Registrar y consultar notificaciones, Reintentar envío, Emitir receta, Consultar historial de recetas, Anular receta, Imprimir receta, Ver dashboard, Consultar reportes</td><td>Admin · todas las secciones, dashboard y reportes</td></tr><tr><td>Proceso automático</td><td>Generar y enviar recordatorios cada 15 s</td><td>Notifications Worker · sin puerto HTTP</td></tr>
+    </table>
+  </section>
+  <section>
+    <h2>Evidencia de cada caso</h2>
+    <table><tr><th>Caso de uso</th><th>Servicio</th><th>Perfiles</th><th>Endpoints reales</th></tr>
+    <tr><td>Iniciar sesión</td><td>CITAS</td><td>REC, MED, ADM</td><td><code>/api/auth/login</code></td></tr><tr><td>Gestionar agenda</td><td>CITAS</td><td>REC, MED, ADM</td><td><code>/api/Citas</code>, <code>/api/Citas</code>, <code>/api/Citas/{id}</code>, <code>/api/Citas/{id}</code></td></tr><tr><td>Consultar disponibilidad</td><td>CITAS</td><td>REC, MED, ADM</td><td><code>/api/Citas/disponibilidad</code></td></tr><tr><td>Validar horario</td><td>CITAS</td><td>REC, MED, ADM</td><td><code>/api/Citas/validar-horario</code></td></tr><tr><td>Registrar flujo de cita</td><td>CITAS</td><td>REC, MED, ADM</td><td><code>/api/Citas/{id}/flujo</code></td></tr><tr><td>Adjuntar y descargar documentos</td><td>CITAS</td><td>MED, ADM</td><td><code>/api/Citas/{citaId}/documentos</code>, <code>/api/Citas/documentos/{documentoId}/descargar</code>, <code>/api/Citas/documentos/{documentoId}</code></td></tr><tr><td>Ver métricas e incidentes</td><td>CITAS</td><td>ADM</td><td><code>/api/admin/metricas</code>, <code>/api/observabilidad/incidentes</code>, <code>/api/observabilidad/resumen</code></td></tr><tr><td>Registrar paciente</td><td>PAC</td><td>REC, MED, ADM</td><td><code>/api/Pacientes</code></td></tr><tr><td>Consultar ficha e historial</td><td>PAC</td><td>REC, MED, ADM</td><td><code>/api/Pacientes/{id}/historial</code>, <code>/api/Pacientes/historial/cita/{citaId}/atenciones</code></td></tr><tr><td>Registrar evento clínico</td><td>PAC</td><td>MED, ADM</td><td><code>/api/Pacientes/{id}/historial/eventos</code></td></tr><tr><td>Registrar y consultar notificaciones</td><td>NOT</td><td>MED, ADM</td><td><code>/api/Notificaciones</code>, <code>/api/Notificaciones/stats</code></td></tr><tr><td>Reintentar envío</td><td>NOT</td><td>MED, ADM</td><td><code>/api/Notificaciones/{id}/reintentar</code></td></tr><tr><td>Generar y enviar recordatorios cada 15 s</td><td>WORKER</td><td>AUTO</td><td><code>NotificationWorker.cs</code></td></tr><tr><td>Emitir receta</td><td>RECETAS</td><td>MED, ADM</td><td><code>/api/Citas/{citaId}/RecetasMedicas</code></td></tr><tr><td>Consultar historial de recetas</td><td>RECETAS</td><td>MED, ADM</td><td><code>/api/RecetasMedicas/historial/paciente/{pacienteId}</code></td></tr><tr><td>Anular receta</td><td>RECETAS</td><td>MED, ADM</td><td><code>/api/RecetasMedicas/{id}</code></td></tr><tr><td>Imprimir receta</td><td>RECETAS</td><td>MED, ADM</td><td><code>/api/RecetasMedicas/{id}/imprimible</code></td></tr><tr><td>Ver dashboard</td><td>REPORTES</td><td>ADM</td><td><code>/api/dashboard</code></td></tr><tr><td>Consultar reportes</td><td>REPORTES</td><td>ADM</td><td><code>/api/reportes/pacientes</code>, <code>/api/reportes/citas</code>, <code>/api/reportes/recetas</code>, <code>/api/reportes/notificaciones</code></td></tr>
+    </table>
+    <p><small>Fuente: controladores .cs, Nuget.Security/SecurityContracts.cs, frontend/app.ts y appsettings.json. Generado sin instalar nada.</small></p>
+  </section>
+</main>
+<script>mermaid.initialize({ startOnLoad:true, theme:'neutral', flowchart:{ curve:'basis', useMaxWidth:false } });</script>
+</body>
+</html>

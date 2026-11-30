@@ -4,6 +4,10 @@ Generado desde fuentes reales del repositorio: los `<ProjectReference>` de los *
 (53 referencias) y las URLs de `appsettings.json` / `environment.ts`.
 No se instaló ninguna herramienta externa; el diagrama está en Mermaid, que GitHub renderiza automáticamente.
 
+> Para la vista pedida en la expo —**arquitectura con actores y casos de uso por perfil**— mirá
+> [`ARQUITECTURA_MediCore_CasosDeUso.md`](ARQUITECTURA_MediCore_CasosDeUso.md) y su PNG
+> `ARQUITECTURA_MediCore_CasosDeUso.png`.
+
 ## 1. Dependencias de compilación
 
 Cada flecha `A --> B` significa: **A referencia a B en su `.csproj`**. Los proyectos de entrada (APIs y Worker) quedan a la izquierda; las librerías compartidas, a la derecha.
@@ -151,7 +155,7 @@ flowchart LR
   REP -->|"ApiUrls:Recetas"| REC
   REP -->|"ApiUrls:Notificaciones"| NOT
 
-  SQL[("SQL Server<br/>CitasDB<br/>esquemas: seguridad, catalogos,<br/>citas, pacientes, notificaciones, recetas")]
+  SQL[("SQL Server<br/>CitasDB<br/>esquemas: seguridad · clinica<br/>(alias por dominio)")]
   CITAS --> SQL
   PAC --> SQL
   NOT --> SQL
@@ -185,7 +189,7 @@ Cada tarjeta representa una pieza **ya implementada** en el repositorio. El esta
 | Notifications Worker | HECHO | sin puerto | Consulta Citas, Consulta Pacientes | `NotificationWorker.cs` |
 | Recetas API | HECHO | :5200 | Emisión de recetas, Anulación con historial, Impresión | `RecetasMedicas.Api/` |
 | Reportes API | HECHO | :5300 | Dashboard, Tendencias, Métricas | `Reportes.Api/` |
-| SQL Server | HECHO | CitasDB | 6 esquemas, Datos demo, Una sola base | `database/*.sql` |
+| SQL Server | HECHO | CitasDB | 2 esquemas + alias, Datos demo, Una sola base | `database/*.sql` |
 | Nuggets compartidos | HECHO | librerías | Nuget.Security, Nuget.Persistence | `nuggets/` |
 
 La versión visual de estas tarjetas está en `ARQUITECTURA_MediCore_Tarjetas.html` y su imagen en `ARQUITECTURA_MediCore_Tarjetas.png`.

@@ -73,7 +73,7 @@ TARJETAS = [
         "nombre": "SQL Server",
         "puerto": "CitasDB",
         "rol": "Datos centralizados",
-        "items": ["6 esquemas", "Datos demo", "Una sola base"],
+        "items": ["2 esquemas + alias", "Datos demo", "Una sola base"],
         "evidencia": "database/*.sql",
         "color": "#7c3aed",
     },
@@ -196,7 +196,7 @@ GRAFO_EJECUCION = """flowchart LR
   REP -->|"ApiUrls:Recetas"| REC
   REP -->|"ApiUrls:Notificaciones"| NOT
 
-  SQL[("SQL Server<br/>CitasDB<br/>esquemas: seguridad, catalogos,<br/>citas, pacientes, notificaciones, recetas")]
+  SQL[("SQL Server<br/>CitasDB<br/>esquemas: seguridad · clinica<br/>(alias por dominio)")]
   CITAS --> SQL
   PAC --> SQL
   NOT --> SQL
@@ -248,6 +248,10 @@ def main():
 Generado desde fuentes reales del repositorio: los `<ProjectReference>` de los **{len(proyectos)} archivos `.csproj`**
 ({total_refs} referencias) y las URLs de `appsettings.json` / `environment.ts`.
 No se instaló ninguna herramienta externa; el diagrama está en Mermaid, que GitHub renderiza automáticamente.
+
+> Para la vista pedida en la expo —**arquitectura con actores y casos de uso por perfil**— mirá
+> [`ARQUITECTURA_MediCore_CasosDeUso.md`](ARQUITECTURA_MediCore_CasosDeUso.md) y su PNG
+> `ARQUITECTURA_MediCore_CasosDeUso.png`.
 
 ## 1. Dependencias de compilación
 
@@ -340,6 +344,10 @@ Para regenerarlo: `python generar_diagrama.py` desde la raíz del repositorio (n
   <p>{len(proyectos)} proyectos .NET · {total_refs} referencias de compilación · generado desde los .csproj y appsettings reales</p>
 </header>
 <main>
+  <section>
+    <h2>Vista para la expo: actores y casos de uso</h2>
+    <p class="nota">Abrí <a href="ARQUITECTURA_MediCore_CasosDeUso.html">ARQUITECTURA_MediCore_CasosDeUso.html</a> o mirá el PNG <code>ARQUITECTURA_MediCore_CasosDeUso.png</code>. Es el diagrama con Recepción, Doctor, Administración y Worker.</p>
+  </section>
   <section>
     <h2>1. Dependencias de compilación</h2>
     <p class="nota">Cada flecha significa “este proyecto referencia a este otro” en su archivo <code>.csproj</code>. Las librerías compartidas están a la derecha.</p>
