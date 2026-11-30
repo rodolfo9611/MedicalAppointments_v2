@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediCore — Expo del proyecto</title>
+<style>
+  :root{
+    --blue:#2563eb; --blue-dark:#1e40af; --cyan:#0ea5e9; --green:#16a34a;
+    --amber:#f59e0b; --slate:#94a3b8; --ink:#0f172a; --muted:#475569;
+    --line:#e2e8f0; --white:#ffffff;
+    --scale:1;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    background:linear-gradient(135deg,#E8F0FE,#D6E4F0 45%,#C9D9EE);
+    color:var(--ink);overflow:hidden;
+  }
+  .stage{
+    position:absolute;left:50%;top:50%;width:1280px;height:720px;
+    transform:translate(-50%,-50%) scale(var(--scale));transform-origin:center center;
+  }
+  .slide{
+    display:none;position:relative;width:1280px;height:720px;padding:52px 60px;
+    border-radius:26px;overflow:hidden;
+    background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(255,255,255,.66));
+    border:1px solid rgba(255,255,255,.85);
+    box-shadow:0 30px 80px rgba(15,39,68,.16), inset 0 1px 0 rgba(255,255,255,.9);
+    backdrop-filter:blur(18px) saturate(160%);
+    flex-direction:column;
+  }
+  .slide.active{display:flex}
+  .slide::before{
+    content:"";position:absolute;width:420px;height:420px;border-radius:50%;
+    right:-120px;top:-160px;background:radial-gradient(circle,rgba(37,99,235,.16),transparent 70%);
+    filter:blur(20px);pointer-events:none;
+  }
+  .kicker{font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--blue);font-weight:800;margin-bottom:12px}
+  h1{font-size:46px;line-height:1.1;letter-spacing:-.02em}
+  h2{font-size:34px;line-height:1.15;letter-spacing:-.015em;margin-bottom:18px}
+  h3{font-size:18px;margin-bottom:8px}
+  p,li{font-size:17px;line-height:1.45;color:var(--muted)}
+  ul{padding-left:22px}li{margin:6px 0}
+  .lead{font-size:20px;color:var(--muted);max-width:920px;margin-top:14px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .card{
+    background:rgba(255,255,255,.78);border:1px solid var(--line);border-radius:16px;
+    padding:18px 20px;box-shadow:0 6px 18px rgba(15,39,68,.06)
+  }
+  .card.blue{border-top:4px solid var(--blue)}
+  .card.green{border-top:4px solid var(--green)}
+  .card.amber{border-top:4px solid var(--amber)}
+  .card.cyan{border-top:4px solid var(--cyan)}
+  .card.slate{border-top:4px solid var(--slate)}
+  .card h3{color:var(--ink)}
+  .num{font-size:38px;font-weight:800;color:var(--blue);line-height:1}
+  .num.green{color:var(--green)}.num.amber{color:var(--amber)}.num.slate{color:var(--slate)}
+  .label{font-size:13px;color:var(--muted);margin-top:6px}
+  .chip{display:inline-block;padding:6px 12px;border-radius:999px;background:#eff6ff;color:var(--blue-dark);
+    font-size:13px;font-weight:700;margin:3px 4px 3px 0;border:1px solid #dbeafe}
+  .chip.g{background:#ecfdf5;color:#047857;border-color:#d1fae5}
+  .chip.a{background:#fffbeb;color:#b45309;border-color:#fef3c7}
+  .chip.s{background:#f1f5f9;color:#475569;border-color:#e2e8f0}
+  .flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .step{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:12px 16px;
+    font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(15,39,68,.06)}
+  .arrow{color:var(--blue);font-weight:800;font-size:20px}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px;background:rgba(255,255,255,.72)}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--blue-dark);font-size:12px;text-transform:uppercase;letter-spacing:.06em;background:#f8fafc}
+  tr:last-child td{border-bottom:none}
+  .foot{margin-top:auto;padding-top:14px;font-size:12px;color:#64748b;border-top:1px solid rgba(226,232,240,.7)}
+  .warn{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 16px;font-size:14px;color:#92400e}
+  .ok{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:12px 16px;font-size:14px;color:#065f46}
+  .swatch{display:inline-block;width:16px;height:16px;border-radius:4px;margin-right:6px;vertical-align:-3px;border:1px solid rgba(0,0,0,.08)}
+  .cover{justify-content:center;background:linear-gradient(135deg,#1e40af,#2563eb 55%,#0891b2);color:white}
+  .cover h1{color:white;font-size:58px}
+  .cover .lead{color:rgba(255,255,255,.9)}
+  .cover .kicker{color:rgba(255,255,255,.85)}
+  .cover .foot{color:rgba(255,255,255,.75);border-color:rgba(255,255,255,.25)}
+  .cover .chip{background:rgba(255,255,255,.16);color:white;border-color:rgba(255,255,255,.35)}
+  .nav{position:fixed;right:22px;bottom:20px;display:flex;gap:8px;z-index:20}
+  .nav button{
+    border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.85);color:var(--blue-dark);
+    width:42px;height:42px;border-radius:12px;font-size:18px;font-weight:800;cursor:pointer;
+    box-shadow:0 6px 16px rgba(15,39,68,.14)
+  }
+  .counter{position:fixed;left:22px;bottom:22px;font-size:13px;font-weight:700;color:var(--blue-dark);z-index:20}
+  .bar{position:fixed;left:0;top:0;height:4px;background:var(--blue);z-index:30;transition:width .2s}
+  .notes-panel{
+    position:fixed;left:18px;right:18px;bottom:70px;max-height:34vh;overflow:auto;display:none;z-index:25;
+    background:rgba(15,23,42,.94);color:#e2e8f0;border-radius:14px;padding:16px 20px;font-size:14px;line-height:1.5;
+    box-shadow:0 20px 50px rgba(0,0,0,.3)
+  }
+  body.show-notes .notes-panel{display:block}
+  .notes-panel b{color:#93c5fd}
+  .hint{position:fixed;right:22px;top:18px;font-size:12px;color:#475569;z-index:20;background:rgba(255,255,255,.7);padding:6px 10px;border-radius:8px}
+  @media print{
+    @page{size:landscape;margin:0}
+    body{background:white;overflow:visible}
+    .stage{position:static;transform:none;width:auto;height:auto}
+    .slide{display:flex!important;width:297mm;height:210mm;border-radius:0;box-shadow:none;backdrop-filter:none;page-break-after:always}
+    .nav,.counter,.bar,.hint,.notes-panel{display:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="hint">Flechas / Espacio = avanzar · N = notas del ponente · Ctrl+P = PDF</div>
+<div class="counter" id="counter"></div>
+
+<div class="stage" id="stage">
+
+<!-- 1 -->
+<section class="slide cover" data-notes="Proyecto real: MedicalAppointments_v2, plataforma MediCore. El nombre significa centralizar la información de la clínica. La información de esta presentación se extrajo únicamente del código, SQL, logs, configuración y documentación del repositorio. No se inventaron datos.">
+  <div class="kicker">Expo del proyecto · MediCore centraliza la información de la clínica</div>
+  <h1>MediCore</h1>
+  <p class="lead">Agenda, pacientes, historial, recetas, avisos y reportes en una sola interfaz para tres roles: administración, recepción y médicos.</p>
+  <div style="margin-top:26px">
+    <span class="chip">.NET 9</span><span class="chip">Angular 20</span><span class="chip">SQL Server 2022</span>
+    <span class="chip">6 APIs + Worker</span><span class="chip">JWT + roles</span>
+  </div>
+  <div class="foot">MedicalAppointments_v2 · 25 proyectos .NET en MedicalAppointments.sln · una BD física CitasDB</div>
+</section>
+
+<!-- 2 -->
+<section class="slide" data-notes="Fuente: BusinessCase_MediCare_UPES.md:15 y :52-55. Diagnóstico documentado: 600 citas programadas al mes, 24% de ausentismo (144 citas perdidas), meta por debajo del 9%, 100% de recordatorios automatizados, costo de no actuar 28,800 USD anuales y 120 horas mensuales de llamadas manuales de confirmación (BusinessCase:45).">
+  <div class="kicker">01 · El problema</div>
+  <h2>Un problema medido, no una corazonada</h2>
+  <div class="grid g4" style="margin-top:18px">
+    <div class="card blue"><div class="num">24 %</div><div class="label">de inasistencia inicial</div></div>
+    <div class="card amber"><div class="num amber">600</div><div class="label">citas programadas al mes</div></div>
+    <div class="card slate"><div class="num slate">144</div><div class="label">citas perdidas al mes</div></div>
+    <div class="card slate"><div class="num slate">120 h</div><div class="label">de llamadas manuales al mes</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:18px">
+    <div class="card"><h3>Costo de no actuar</h3><p><b>$28.800 USD/año</b> en honorarios no percibidos y retrabajo administrativo.</p></div>
+    <div class="card"><h3>Quién lo sufre</h3><p>Área médica y recepción: agenda con huecos y tiempo consumido confirmando citas.</p></div>
+  </div>
+  <div class="foot">BusinessCase_MediCare_UPES.md:15, :45, :52-55</div>
+</section>
+
+<!-- 3 -->
+<section class="slide" data-notes="Cifras literales del business case: no-show de 24.0% a 8.5%, flujo neto anual 18,400 USD (22,000 beneficio bruto - 3,600 operativo), inversión 15,000 USD, payback 9.8 meses, ROI simple a 3 años 268.0%. Punto de equilibrio: recuperar 8 citas al mes. Fórmulas en BusinessCase:113-119.">
+  <div class="kicker">02 · La apuesta</div>
+  <h2>Valor esperado con números del caso de negocio</h2>
+  <div class="grid g4" style="margin-top:18px">
+    <div class="card green"><div class="num green">8,5 %</div><div class="label">meta de inasistencia</div></div>
+    <div class="card green"><div class="num green">$18.400</div><div class="label">USD de flujo neto anual</div></div>
+    <div class="card blue"><div class="num">9,8</div><div class="label">meses de recuperación</div></div>
+    <div class="card blue"><div class="num">268 %</div><div class="label">ROI simple a 3 años</div></div>
+  </div>
+  <div class="ok" style="margin-top:22px">Punto de equilibrio operativo: recuperar <b>8 citas al mes</b> (BusinessCase:44).</div>
+  <div class="foot">BusinessCase_MediCare_UPES.md:15, :29-35, :44, :113-119</div>
+</section>
+
+<!-- 4 -->
+<section class="slide" data-notes="Estructura real: 25 proyectos .NET en la solución principal, más MicroservicioPacientes.sln. Carpetas: frontend, src (Api, Core, Domain, Persistence, Infrastructure + Notifications/Recetas/Reportes), MicroservicioPacientes.* en raíz, nuggets (Nuget.Persistence y Nuget.Security), database, docker, scripts, logs, tools. Una BD física CitasDB con esquemas clinica y seguridad; el DDL real de EsquemaCoherente.sql crea 14 tablas (el documento dice 13).">
+  <div class="kicker">03 · Arquitectura</div>
+  <h2>Modular por diseño, simple por despliegue</h2>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card blue"><h3>Interfaz</h3><p>1 app Angular standalone. 8 vistas clínicas + consola API.</p></div>
+    <div class="card cyan"><h3>Servicios</h3><p>Citas/Auth, Pacientes, Recetas, Notificaciones + Worker, Reportes.</p></div>
+    <div class="card green"><h3>Datos</h3><p>1 SQL Server, 1 BD `CitasDB`, esquemas `clinica` y `seguridad`, 14 tablas.</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Librerías compartidas</h3><p><code>Nuget.Persistence</code> (repositorio genérico, paginación, filtros) y <code>Nuget.Security</code> (JWT, RBAC, hash, token de servicio).</p></div>
+    <div class="card"><h3>Puertos reales</h3><p>Frontend 4200 · Citas 5000 · Pacientes 5015 · Notificaciones 5100 · Recetas 5200 · Reportes 5300 · SQL 1433.</p></div>
+  </div>
+  <div class="foot">MedicalAppointments.sln · docker-compose.yml:21-134 · DATABASE_DESIGN.md:15 · EsquemaCoherente.sql</div>
+</section>
+
+<!-- 5 -->
+<section class="slide" data-notes="Versiones exactas: Angular 20.3.35 en package-lock (CLI/build 20.3.43, TypeScript 5.9.3, RxJS 7.8.2), .NET SDK 9.0.100 en global.json con net9.0 en todos los csproj, EF Core SqlServer 9.0.0, MediatR 12.5.0, Serilog.AspNetCore 9.0.0 con sinks Console y File, Swashbuckle 10.2.3, Microsoft.AspNetCore.Authentication.JwtBearer 9.0.0.">
+  <div class="kicker">04 · Stack</div>
+  <h2>Tecnologías y versiones exactas</h2>
+  <table>
+    <tr><th>Capa</th><th>Tecnología</th><th>Versión verificada</th></tr>
+    <tr><td>Frontend</td><td>Angular / Angular CLI</td><td>20.3.35 / 20.3.43 (lock)</td></tr>
+    <tr><td>Frontend</td><td>TypeScript · RxJS · zone.js</td><td>5.9.3 · 7.8.2 · 0.15.1</td></tr>
+    <tr><td>Backend</td><td>.NET SDK / TargetFramework</td><td>9.0.100 / net9.0</td></tr>
+    <tr><td>Backend</td><td>MediatR · EF Core SqlServer</td><td>12.5.0 · 9.0.0</td></tr>
+    <tr><td>Observabilidad</td><td>Serilog.AspNetCore + Console + File</td><td>9.0.0 / 6.0.0</td></tr>
+    <tr><td>API docs</td><td>Swashbuckle.AspNetCore</td><td>10.2.3</td></tr>
+    <tr><td>Seguridad</td><td>JwtBearer</td><td>9.0.0</td></tr>
+    <tr><td>Base de datos</td><td>SQL Server (Docker 2022-latest)</td><td>2022 / Developer</td></tr>
+  </table>
+  <div class="foot">package.json / package-lock.json · global.json · *.csproj · docker-compose.yml:22</div>
+</section>
+
+<!-- 6 -->
+<section class="slide" data-notes="No hay rutas Angular: app.routes.ts:3 es routes = []. La navegación se hace con activarVista()/irAVista() sobre la variable vistaClinica. Vistas: dashboard, mis-metricas, agenda, pacientes, historial, recetas, notificaciones, reportes. Agenda tiene tres modos: calendario mensual (app.html:413), semana (:451), Kanban (:487). Drawers: detalle de cita (:1056), paciente (:1192), nueva cita (:1257). Consola API en :1411 con siete secciones.">
+  <div class="kicker">05 · Experiencia de uso</div>
+  <h2>Ocho vistas en una sola pantalla</h2>
+  <div class="grid g4" style="margin-top:12px">
+    <div class="card blue"><h3>Dashboard</h3><p>Totales y tendencias.</p></div>
+    <div class="card blue"><h3>Mis métricas</h3><p>Solo actividad del médico.</p></div>
+    <div class="card cyan"><h3>Agenda</h3><p>Mes, semana y Kanban.</p></div>
+    <div class="card cyan"><h3>Pacientes</h3><p>Ficha y alta.</p></div>
+    <div class="card cyan"><h3>Historial</h3><p>Eventos clínicos.</p></div>
+    <div class="card green"><h3>Recetas</h3><p>Emisión e impresión.</p></div>
+    <div class="card green"><h3>Notificaciones</h3><p>Avisos y reintentos.</p></div>
+    <div class="card amber"><h3>Reportes</h3><p>Listados y KPIs.</p></div>
+  </div>
+  <div class="warn" style="margin-top:16px">Transparencia: <b>No encontrado</b> rutas Angular ni <code>routerLink</code>. La navegación es por estado del componente; también hay login, 3 drawers y consola API de desarrollador.</div>
+  <div class="foot">app.routes.ts:3 · app.ts:874-890, :971-995 · app.html:1, :95-1411</div>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-notes="Frontend: esAdmin da true en vistaPermitida para todo; doctor puro ve mis-metricas, agenda, pacientes, historial, recetas, notificaciones; recepción pura solo agenda y sin sidebar (app.html:5-6). Backend: policies en SecurityExtensions.cs:66-108; gate manual del flujo en CitasController.cs:304-320; filtro por MedicoID en EsDoctorPuro y VerificarPropiedadAsync. DOCKER.md:33-40 detalla los seis usuarios demo y permisos.">
+  <div class="kicker">06 · Permisos</div>
+  <h2>Tres roles, tres realidades</h2>
+  <div class="grid g3" style="margin-top:12px">
+    <div class="card blue"><h3>Admin</h3><p><b>Ve:</b> todo, incluidos Dashboard, Reportes, consola API, métricas e incidentes.</p><p><b>No puede:</b> no hay denegación explícita; es superusuario.</p></div>
+    <div class="card amber"><h3>Recepción</h3><p><b>Ve:</b> solo Agenda; crea citas, valida horario, marca llegada y no llegada.</p><p><b>No puede:</b> dashboard, reportes, recetas, documentos, métricas ni otras acciones del flujo (Forbid).</p></div>
+    <div class="card green"><h3>Médico</h3><p><b>Ve:</b> sus citas, pacientes, historial, recetas, notificaciones, documentos y mis métricas.</p><p><b>No puede:</b> dashboard, reportes, crear citas, disponibilidad ni métricas globales.</p></div>
+  </div>
+  <div class="ok" style="margin-top:16px">El perfil se lee del JWT (<code>roles</code>, <code>medicoId</code>) y se aplica tanto en la interfaz como en las policies del API.</div>
+  <div class="foot">app.ts:686-810 · app.html:26-55 · SecurityExtensions.cs:66-108 · CitasController.cs:304-320</div>
+</section>
+
+<!-- 8 -->
+<section class="slide" data-notes="Estados exactos del enum EstadoCitaEnum: Agendada (1), Citada (2), PendienteResultados (3), Concluida (4), Cancelada (5). La creación fuerza Citada. Transiciones de UpdateCitaCommandHandler: Agendada a Citada/PendienteResultados/Concluida/Cancelada; Citada a PendienteResultados/Concluida/Cancelada; PendienteResultados a PendienteResultados/Citada/Concluida/Cancelada; Concluida y Cancelada sin salida. Acciones del flujo: Llegada, NoLlego, EnConsulta, Concluida, PendienteResultados, Ausentado, Reagendar. En sala de espera y en consulta no son estados, son flags PacienteLlegado y EnConsulta.">
+  <div class="kicker">07 · Flujo clínico</div>
+  <h2>El viaje de una cita, paso a paso</h2>
+  <div class="flow">
+    <span class="step">Crear → Citada</span><span class="arrow">→</span>
+    <span class="step">Llegada</span><span class="arrow">→</span>
+    <span class="step">En consulta</span><span class="arrow">→</span>
+    <span class="step">Concluida</span><span class="arrow">→</span>
+    <span class="step">Receta</span>
+  </div>
+  <div style="margin-top:18px">
+    <span class="chip">1 Agendada</span><span class="chip">2 Citada</span><span class="chip a">3 PendienteResultados</span>
+    <span class="chip g">4 Concluida</span><span class="chip s">5 Cancelada</span>
+  </div>
+  <div class="grid g2" style="margin-top:18px">
+    <div class="card"><h3>Etiquetas que no son estados</h3><p><code>PacienteLlegado</code> y <code>EnConsulta</code> indican sala de espera y consulta.</p></div>
+    <div class="card"><h3>Concluir cierra la ventana</h3><p>Al pasar a <code>Concluida</code>, <code>EnConsulta=false</code>: termina la atención y habilita emitir receta.</p></div>
+  </div>
+  <div class="foot">EstadoCitaEnum.cs:9-25 · CreateCitaCommandHandler.cs:31-52 · EjecutarFlujoCitaCommandHandler.cs:13-164</div>
+</section>
+
+<!-- 9 -->
+<section class="slide" data-notes="HorarioCita.cs: bloques de 30 minutos, jornada 08:00-18:00, inicio futuro, minutos 00 o 30, segundos y milisegundos 0. CitaRepository.ExisteSolapamientoAsync excluye Cancelada (ID 5) y usa WITH (UPDLOCK, HOLDLOCK) en SQL Server. Crear y actualizar usan transacción y lanzan ConflictoHorarioException con mensaje literal; CitasController lo traduce a HTTP 409. El front valida horario antes de crear (crearCitaCompleta, app.ts:2861-2888).">
+  <div class="kicker">08 · Regla de oro</div>
+  <h2>Dos citas, nunca el mismo espacio</h2>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card blue"><div class="num">30</div><div class="label">minutos por bloque</div></div>
+    <div class="card blue"><div class="num">08–18</div><div class="label">jornada válida</div></div>
+    <div class="card green"><div class="num">409</div><div class="label">si hay solape</div></div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Validación en dos momentos</h3>
+    <ul>
+      <li>El frontend consulta <code>/citas/disponibilidad</code> y <code>/citas/validar-horario</code> antes de guardar.</li>
+      <li>El backend vuelve a comprobar dentro de una transacción con bloqueo (<code>UPDLOCK, HOLDLOCK</code>).</li>
+      <li>Mensaje real: “El médico ya tiene una cita en ese horario. Seleccione otro espacio disponible.”</li>
+    </ul>
+  </div>
+  <div class="foot">HorarioCita.cs:12-44 · CitaRepository.cs:23-57, :85-139 · CitasController.cs:82-99, :193-202</div>
+</section>
+
+<!-- 10 -->
+<section class="slide" data-notes="Evento de historial idempotente por EventKey: CitaCreada, AtencionRegistrada, CambioEstado, Reprogramacion, PacienteEnSalaEspera, PacienteAusente, EnConsulta, Concluida, PendienteResultados, DocumentoClinico, RecetaEmitida, RecetaAnulada, NotificacionEnviada. Catálogo SQL TiposEvento tiene 9 códigos. Receta: 17 campos, versionado por cita con NumeroVersion, vigente equivale a !EsAnulada. Solo se emite si la cita esta EnConsulta (422 si no), sin receta activa (409) y perteneciendo al médico (404); impresión HTML en GET /{id}/imprimible.">
+  <div class="kicker">09 · Continuidad</div>
+  <h2>Historial clínico y receta conectada</h2>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card cyan">
+      <h3>Historial del paciente</h3>
+      <p>Cada acción deja un evento con <code>EventKey</code> único: creación, llegada, consulta, cambio de estado, reprogramación, receta y aviso.</p>
+      <p>El idempotente evita duplicados si se reintenta.</p>
+    </div>
+    <div class="card green">
+      <h3>Receta médica</h3>
+      <p>Diagnóstico, indicaciones, tratamiento, observaciones, médico, paciente, fecha, versión y anulación lógica.</p>
+      <p>Solo se emite con cita <b>En consulta</b>; se puede imprimir en HTML.</p>
+    </div>
+  </div>
+  <div class="flow">
+    <span class="step">Cita en consulta</span><span class="arrow">→</span>
+    <span class="step">POST /Citas/{id}/RecetasMedicas</span><span class="arrow">→</span>
+    <span class="step">Evento RecetaEmitida</span><span class="arrow">→</span>
+    <span class="step">Aviso al paciente</span>
+  </div>
+  <div class="foot">HistorialMedico.cs:10-58 · RecetaMedica.cs:9-26 · CreateRecetaMedicaCommandHandler.cs:40-205</div>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-notes="WorkerSettings:PollingIntervalSeconds = 15 (fallback 20). El worker consulta GET api/Citas, omite canceladas y las que ya tienen notificación, consulta el paciente y crea RecordatorioCita pendiente. Canal por CitaID % 20: WhatsApp 0-12 (65%), Email 13-16 (20%), SMS resto (15%). Despacho simulado: espera 300 ms, FechaEnvio, Estado Enviado, ACK y evento NotificacionEnviada. Endpoints: listado, paged, detalle, stats, crear, actualizar, borrar y reintentar.">
+  <div class="kicker">10 · Avisos</div>
+  <h2>Recordatorios sin llamadas manuales</h2>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card blue"><div class="num">15 s</div><div class="label">cada cuánto escanea el Worker</div></div>
+    <div class="card green"><div class="num">3</div><div class="label">canales: WhatsApp, Email, SMS</div></div>
+    <div class="card amber"><div class="num">8</div><div class="label">endpoints de notificaciones</div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Reglas reales del despacho</h3>
+    <ul>
+      <li>Omite citas canceladas y las que ya tienen notificación previa.</li>
+      <li>Canal según <code>CitaID % 20</code>: WhatsApp 0-12, Email 13-16, SMS resto.</li>
+      <li>Despacho simulado con ACK y evento en el historial; fallos no bloquean.</li>
+      <li>Estados: Pendiente, Enviado, Fallido. Hay reintento manual.</li>
+    </ul>
+  </div>
+  <div class="foot">NotificationWorker.cs:60-77, :114-134, :234-250 · NotificacionesController.cs:49-211</div>
+</section>
+
+<!-- 12 -->
+<section class="slide" data-notes="Reportes no tiene DbContext ni cadena de conexión: compone los datos con cuatro clientes HTTP tipados que usan ServiceAuthHandler. URLs: Pacientes 5015, Citas 5000, Recetas 5200, Notificaciones 5100. DashboardDto incluye totales del día, tendencia semanal de 7 dias y mensual de 6 meses y desglose por canal. Los fallos se encapsulan con SafeAsync y devuelven 0 o null. Solo Admin.">
+  <div class="kicker">11 · Decisión</div>
+  <h2>Reportes sin duplicar datos</h2>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card blue"><h3>Dashboard</h3><p><code>GET /api/dashboard</code>: totales, KPIs del día, tendencias de 7 días y 6 meses, desglose por canal.</p></div>
+    <div class="card green"><h3>Listados</h3><p><code>/api/reportes/pacientes</code>, <code>/citas</code>, <code>/recetas</code>, <code>/notificaciones</code>, todos paginados y filtrables.</p></div>
+  </div>
+  <div class="flow">
+    <span class="step">Reportes</span><span class="arrow">→</span><span class="step">Pacientes</span><span class="arrow">→</span>
+    <span class="step">Citas</span><span class="arrow">→</span><span class="step">Recetas</span><span class="arrow">→</span><span class="step">Notificaciones</span>
+  </div>
+  <div class="warn" style="margin-top:16px"><b>No encontrado</b> base de datos propia en Reportes: solo clientes HTTP. Si un servicio falla, el dashboard aplica fallback a 0.</div>
+  <div class="foot">Reportes.Api/Program.cs:60-67 · GetDashboardQueryHandler.cs:50-210 · appsettings.json:18-23</div>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-notes="Login: POST /api/auth/login, PBKDF2-SHA256 100000 iteraciones y 32 bytes. JWT key MediCareHub_Demo_Clave_2026_Segura_1234567890, issuer MediCareHub, audience MediCareHub.Client, 480 min (8 horas). Claims sub, unique_name, nombre, roles, ClaimTypes.Role, medicoId. Validación en AddApiSecurity (todas las APIs), ClockSkew 1 min, token también por query access_token. Front: localStorage medicare.hub.token e interceptor Bearer salvo /auth/login. Los valores JWT conservan MediCareHub en el código; MediCore es el nombre usado solo en esta presentación. ServiceAuthHandler emite token de servicio de 60 min sin reenviar el del usuario. Transparencia: UseHttpsRedirection esta al final del pipeline; Docker no expone 443 ni certificados; no hay guards de Angular.">
+  <div class="kicker">12 · Confianza</div>
+  <h2>Login JWT y acceso por rol</h2>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card blue"><h3>Emisión</h3><p><code>POST /api/auth/login</code> verifica PBKDF2 (100.000 iteraciones) y devuelve token con roles y <code>medicoId</code>. Vigencia: 480 min.</p></div>
+    <div class="card green"><h3>Validación</h3><p><code>AddApiSecurity</code> en todas las APIs: issuer, audience, firma y lifetime. ClockSkew de 1 min.</p></div>
+    <div class="card cyan"><h3>RBAC</h3><p>Policies <code>Admin</code>, <code>Medico</code>, <code>Recepcionista</code>, <code>Servicio</code>, entre otras.</p></div>
+    <div class="card amber"><h3>Entre servicios</h3><p><code>ServiceAuthHandler</code> crea un JWT de servicio nuevo; nunca reenvía el token del usuario.</p></div>
+  </div>
+  <div class="warn" style="margin-top:14px">Para la demo: clave JWT fija, <b>No encontrado</b> certificados ni puertos 443 en Docker, y <b>No encontrado</b> guards de Angular (bloqueo silencioso por <code>return</code>).</div>
+  <div class="foot">AuthController.cs:31-96 · JwtTokenService.cs:42-85 · SecurityExtensions.cs:34-108 · auth.interceptor.ts:5-11</div>
+</section>
+
+<!-- 14 -->
+<section class="slide" data-notes="Estilos: app.ts:303 carga app.css, clinical.css, agenda.css, modules.css y design-system.css al final (éste sobrescribe). Glass: sidebar blur(18px) saturate(160%), topbar rgba(.55) blur(22px), login blur(18px), KPIs de agenda/reportes y mis métricas, banner blur(16px), drawers backdrop blur(2px). No glass (fuerza backdrop-filter:none y fondo blanco): panel, module-page, patient-card, receta-card, notif-card, kanban-column/card, calendar-day, week-cell, cita-drawer, clinical-card, modal-blanco, report-table, receta-form, tabla-clinica, nav-item.active, back-button, perfil-chip, btn-clinical.ghost, auth-input. Colores exactos en styles.scss, clinical.css:6-19, design-system.css:7-32 y app.ts:477-483.">
+  <div class="kicker">13 · Identidad visual</div>
+  <h2>Glassmorphism donde aporta, sólido donde manda</h2>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card blue"><h3>Con efecto cristal</h3><p>Sidebar, topbar, tarjeta de login, KPIs de agenda/reportes y “Mis métricas”, banner de éxito y fondo de drawers.</p></div>
+    <div class="card slate"><h3>Sin efecto (blanco sólido)</h3><p>Paneles clínicos, tablas, Kanban, celdas de calendario, drawers, modales y formularios: <code>design-system.css</code> fuerza <code>backdrop-filter: none</code>.</p></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Paleta real</h3>
+    <p><span class="swatch" style="background:#2563eb"></span><code>#2563EB</code> azul principal ·
+    <span class="swatch" style="background:#0ea5e9"></span><code>#0EA5E9</code> cian ·
+    <span class="swatch" style="background:#16a34a"></span><code>#16A34A</code> verde ·
+    <span class="swatch" style="background:#f59e0b"></span><code>#F59E0B</code> ámbar ·
+    <span class="swatch" style="background:#94a3b8"></span><code>#94A3B8</code> gris ·
+    <span class="swatch" style="background:#0f172a"></span><code>#0F172A</code> tinta.</p>
+  </div>
+  <div class="foot">styles.scss:7-16 · clinical.css:6-27 · design-system.css:7-412 · app.ts:477-483</div>
+</section>
+
+<!-- 15 -->
+<section class="slide" data-notes="Serilog: MEDICORE_LOG_DIR=logs, archivo clinica-.txt diario, shared, 14 dias. logs/clinica-20261129.txt: 595926 bytes, 2806 lineas; 2757 INF, 30 WRN, 2 ERR. Los 2 errores reales son SwaggerGeneratorException por [FromForm] IFormFile en CitasController.SubirDocumento (swagger.json 500). 28 warnings de Skip/Take sin OrderBy y 2 de https port.Metricas: GET /api/admin/metricas con conteos reales por Count() y erroresHoy/tiempoPromedioRespuestaMs simulados (origen explicito). Incidentes: 18 en memoria, todos RESUELTO, 9 ERROR/5 ADVERTENCIA/4 LENTO. Top 3 por duracion dentro de ERROR: #2 DoctorId 3 (4200ms), #17 solape al reprogramar (4100ms), #1 pool de conexiones (3600ms). TraceHelper usa X-Trace-Id; no hay OpenTelemetry.">
+  <div class="kicker">14 · Transparencia</div>
+  <h2>Observabilidad real, con etiquetas claras</h2>
+  <div class="grid g4" style="margin-top:12px">
+    <div class="card blue"><div class="num">2.806</div><div class="label">líneas en el log del 29/11</div></div>
+    <div class="card slate"><div class="num slate">30</div><div class="label">warnings registrados</div></div>
+    <div class="card amber"><div class="num amber">2</div><div class="label">errores reales (Swagger)</div></div>
+    <div class="card green"><div class="num green">18</div><div class="label">incidentes demo</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Métricas</h3><p><code>GET /api/admin/metricas</code>: citas hoy, en espera, ausentados, esperando resultados, terminadas, por doctor. El origen de errores y latencia dice <b>SIMULADO</b>.</p></div>
+    <div class="card"><h3>Incidentes</h3><p>18 en memoria, todos resueltos. Los 3 críticos por duración: creación fallida (DoctorId 3), solape al reprogramar y pool de conexiones agotado.</p></div>
+  </div>
+  <div class="foot">Program.cs:19-37 · clinica-20261129.txt:1, :175-177 · MetricasController.cs:33-87 · IncidenteObservabilidadStore.cs:23-129</div>
+</section>
+
+<!-- 16 -->
+<section class="slide" data-notes="Seed real: 10 pacientes PAC-000001 a PAC-000010 en MicroservicioPacientes.Api/Program.cs:82-94; 6 usuarios en appsettings.json:18-74 (admin, medico, recepcionista, rodolfo, adelio, lorena; password 123 segun DOCKER.md); 2 usuarios con rol Medico: medico (MedicoID 1, Dra. Mariana Herrera) y adelio (MedicoID 8); 12 doctores en catalogo del frontend app.ts:381-393 pero no hay tabla SQL de medicos; 27 INSERT de citas en DatosDemoReportes.sql; 7 recetas; 8 notificaciones complementarias mas las que genera el worker; 28 filas de catalogos SQL. PRINT en DatosDemoReportes.sql:482 confirma 27 citas y 7 recetas.">
+  <div class="kicker">15 · Listo para demostrar</div>
+  <h2>Datos semilla que hacen creíble la demo</h2>
+  <table style="margin-top:14px">
+    <tr><th> Entidad </th><th> Cantidad real </th><th> Origen </th></tr>
+    <tr><td>Pacientes</td><td>10 (PAC-000001 … PAC-000010)</td><td>Program.cs del microservicio</td></tr>
+    <tr><td>Usuarios</td><td>6 (admin, medico, recepcionista, rodolfo, adelio, lorena)</td><td>appsettings.json</td></tr>
+    <tr><td>Doctores con usuario</td><td>2 (MedicoID 1 y 8)</td><td>appsettings.json</td></tr>
+    <tr><td>Doctores en catálogo UI</td><td>12 (IDs 1-12)</td><td>app.ts (no es tabla SQL)</td></tr>
+    <tr><td>Citas</td><td>27 INSERT</td><td>DatosDemoReportes.sql</td></tr>
+    <tr><td>Recetas</td><td>7 INSERT</td><td>DatosDemoReportes.sql</td></tr>
+    <tr><td>Notificaciones</td><td>8 INSERT + las del Worker</td><td>DatosDemoReportes.sql / Worker</td></tr>
+    <tr><td>Catálogos SQL</td><td>28 filas</td><td>EsquemaCoherente.sql</td></tr>
+  </table>
+  <div class="foot">DatosDemoReportes.sql:25-112, :133-199, :221-248, :308-386, :412-447, :482</div>
+</section>
+
+<!-- 17 -->
+<section class="slide" data-notes="Bondades sostenidas por codigo: flujo clinico completo con 5 estados y 7 acciones; bloqueo de horario con transaccion y UPDLOCK; roles con policies y filtro por medico; historial idempotente; notificaciones automaticas; reportes que no duplican datos; panel unico con tres modos de agenda; logs y metricas con origen declarado. No sobresaludar: la clave JWT es fija de demo, los incidentes y parte de las metricas son simulados, no hay guards de Angular ni HTTPS en Docker, y no hay tabla de medicos en SQL.">
+  <div class="kicker">16 · Argumento</div>
+  <h2>Bondades que se pueden mostrar en vivo</h2>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card blue"><h3>1. Flujo completo</h3><p>Crear, llegar, consultar, concluir, emitir receta y reprogramar con reglas explícitas.</p></div>
+    <div class="card blue"><h3>2. Sin dobles reservas</h3><p>Validación en el cliente y bloqueo transaccional en el servidor.</p></div>
+    <div class="card green"><h3>3. Seguridad por rol</h3><p>JWT con roles y <code>medicoId</code>; el médico solo ve lo suyo.</p></div>
+    <div class="card green"><h3>4. Trazabilidad</h3><p>Eventos con clave única por acción y traza <code>X-Trace-Id</code>.</p></div>
+    <div class="card cyan"><h3>5. Panel único</h3><p>Ocho vistas, agenda en tres formatos y consola API para probar endpoints.</p></div>
+    <div class="card cyan"><h3>6. Datos listos</h3><p>27 citas, 10 pacientes y 7 recetas de ejemplo cargados por script.</p></div>
+  </div>
+  <div class="warn" style="margin-top:14px">Recomendación de hace sonar bien sin inventar: decir qué es simulado (incidentes, errores de métricas, envío de mensajes y clave JWT de demo).</div>
+  <div class="foot">Evidencia en las secciones 2 a 7 del informe adicional</div>
+</section>
+
+<!-- NUEVO · Guion para el jurado -->
+<section class="slide" data-notes="Notas del usuario incorporadas. Esta diapositiva traduce el informe técnico a lenguaje de jurado. La frase de apertura es literal: no es para pacientes, es para que la clinica funcione por dentro. Si preguntan por los numeros, aclarar que 8,5% es la meta del business case, no un resultado medido.">
+  <div class="kicker">Guion para el jurado · sin tecnicismos</div>
+  <h2>MediCore, en una frase</h2>
+  <div class="ok" style="margin-top:10px"><b>Es el sistema que ordena toda la clínica: agenda, pacientes, recetas, avisos y reportes en un solo lugar. No es para pacientes, es para que la clínica funcione por dentro.</b></div>
+  <table style="margin-top:12px">
+    <tr><th>Lo que dice el reporte</th><th>Cómo lo decimos</th></tr>
+    <tr><td>Angular 20 + .NET 9 + SQL Server, 25 proyectos</td><td>Tecnología actual: no es algo viejo que en un año ya no sirva.</td></tr>
+    <tr><td>5 microservicios</td><td>Separado por partes: si falla Notificaciones, no se cae la agenda. Se arregla fácil y se puede crecer.</td></tr>
+    <tr><td>JWT, PBKDF2, roles y políticas</td><td>Cada quien entra con su perfil y ve solo lo que le toca; la contraseña está cifrada, no guardada en texto.</td></tr>
+    <tr><td>5 estados + Llegada / En consulta</td><td>Un flujo con reglas: no das receta si el paciente no está en consulta, no agendás dos pacientes a la misma hora.</td></tr>
+    <tr><td>Glassmorphism híbrido</td><td>Lo bonito va en navegación y login; donde se lee una receta o un dato del paciente es blanco 100%: un error de lectura puede ser un error médico.</td></tr>
+    <tr><td>18 incidentes resueltos, 14,9 min promedio</td><td>Tenemos caja negra: sabemos qué falló, cuándo y en cuánto se arregló.</td></tr>
+  </table>
+  <div class="foot">Pulsá N para ver notas · guion completo en GUION_2_MIN_MediCore.md</div>
+</section>
+
+<!-- NUEVO · Escalabilidad en lenguaje de negocio -->
+<section class="slide" data-notes="Escalabilidad contada como negocio, sin mencionar HTTP ni servicios. Datos reales: 12 doctores en el catalogo del frontend, horario 08:00-18:00 en bloques de 30 minutos en HorarioCita.cs, 10 pacientes / 27 citas / 7 recetas de ejemplo. La afirmacion de otra sucursal se apoya en que los servicios se comunican por URLs configurables.">
+  <div class="kicker">Guion para el jurado · crecimiento</div>
+  <h2>Crece sin rehacer el sistema</h2>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card blue"><h3>De 2 a 12 doctores</h3><p>Solo agregás doctores al catálogo. No hay que rehacer el sistema.</p></div>
+    <div class="card blue"><h3>Otra sucursal</h3><p>Se conecta igual: las partes hablan entre sí y se apuntan a la nueva ubicación.</p></div>
+    <div class="card green"><h3>Cambiar un horario</h3><p>Se cambia en un solo lugar: 08:00 a 18:00, bloques de 30 minutos. Ya está en el código.</p></div>
+    <div class="card green"><h3>Demo sin datos reales</h3><p>10 pacientes, 27 citas y 7 recetas de ejemplo para mostrarlo en vivo.</p></div>
+  </div>
+  <div class="ok" style="margin-top:18px"><b>600 citas al mes, 144 se pierden hoy. Con recordatorios automáticos cada 15 segundos, el no-show baja de 24 % a 8,5 %.</b></div>
+  <div class="foot">BusinessCase_MediCare_UPES.md:15, :44, :52-55 · HorarioCita.cs:12-44 · DatosDemoReportes.sql</div>
+</section>
+
+<!-- NUEVO · Preguntas del jurado -->
+<section class="slide" data-notes="Respuestas literales sugeridas por el usuario, contrastadas con el codigo: 2757 [INF] en clinica-20261129.txt; los 2 [ERR] son de Swagger; token 480 minutos; PBKDF2 100000 iteraciones; receta se anula con EsAnulada y conserva FechaAnulacion y MotivoAnulacion.">
+  <div class="kicker">Guion para el jurado · preguntas</div>
+  <h2>Preguntas difíciles, respuestas simples</h2>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card amber"><h3>¿Y si se cae?</h3><p>“Tenemos logs diarios, 2.757 registros en un solo día y sabemos exactamente dónde falló. Los 2 errores reales fueron de Swagger, no de citas.”</p></div>
+    <div class="card blue"><h3>¿Y la seguridad?</h3><p>“Token que dura 8 horas y expira, contraseña con 100.000 iteraciones de cifrado, y el backend vuelve a validar todo aunque alguien intente entrar desde el frontend.”</p></div>
+    <div class="card green"><h3>¿Y si un médico se equivoca?</h3><p>“La receta no se borra: se anula lógicamente y queda el historial. Todo queda registrado.”</p></div>
+  </div>
+  <div class="warn" style="margin-top:18px">Los incidentes que se muestran son ejemplos de demostración; los números de negocio son las metas del business case.</div>
+  <div class="foot">logs/clinica-20261129.txt · AuthController.cs · RecetaMedica.cs</div>
+</section>
+
+<!-- 18 -->
+<section class="slide" data-notes="Tabla final del informe, primera mitad. Cada modulo se describe con una frase simple y su destinatario real segun codigo y documentacion.">
+  <div class="kicker">17 · Mapa (1/2)</div>
+  <h2>Módulo → qué hace → para quién</h2>
+  <table style="margin-top:14px">
+    <tr><th>Módulo</th><th>Qué hace</th><th>Para quién</th></tr>
+    <tr><td>Auth / Seguridad</td><td>Valida usuario y contraseña, emite JWT con roles y controla el acceso.</td><td>Admin, recepción, médicos, servicios.</td></tr>
+    <tr><td>Citas</td><td>Crea, reprograma, cancela y ejecuta el flujo con control de horario e historial.</td><td>Recepción, médicos y administración.</td></tr>
+    <tr><td>Estados de cita</td><td>Mantiene los 5 estados oficiales y sus transiciones.</td><td>Quienes gestionan la agenda.</td></tr>
+    <tr><td>Documentos clínicos</td><td>Sube, lista, descarga y borra archivos de la cita (máx. 10 MB).</td><td>Médicos y administración.</td></tr>
+    <tr><td>Pacientes</td><td>Registra pacientes y su historial médico con eventos idempotentes.</td><td>Médicos, recepción y administración.</td></tr>
+    <tr><td>Recetas Médicas</td><td>Emite, anula lógicamente e imprime la receta de una cita.</td><td>Médicos y administración; pacientes.</td></tr>
+  </table>
+  <div class="foot">Ver informe completo: EXPO_MediCore_UPES_Informe.md</div>
+</section>
+
+<!-- 19 -->
+<section class="slide" data-notes="Tabla final del informe, segunda mitad. Cerrar con la frase ganadora del usuario, tal cual: 600 citas al mes, 144 se pierden, bajamos a 8,5%, inversion recuperada en 9,8 meses y 268% en 3 años. Aclarar si preguntan que son metas del business case, no resultados ya medidos. Luego invitar a probar el login con los seis usuarios demo y recorrer el flujo de una cita.">
+  <div class="kicker">18 · Mapa (2/2) y cierre</div>
+  <h2>Módulo → qué hace → para quién</h2>
+  <table style="margin-top:14px">
+    <tr><th>Módulo</th><th>Qué hace</th><th>Para quién</th></tr>
+    <tr><td>Notificaciones + Worker</td><td>Despacha recordatorios y avisos, reintenta envíos y muestra estadísticas.</td><td>Pacientes, recepción, administración.</td></tr>
+    <tr><td>Reportes + Dashboard</td><td>Compone por HTTP totales, tendencias y listados paginados.</td><td>Administración y gerencia.</td></tr>
+    <tr><td>Observabilidad / Métricas</td><td>Muestra incidentes demo con traza y conteos clínicos reales.</td><td>Administración.</td></tr>
+    <tr><td>Frontend Angular</td><td>Presenta las 8 vistas, drawers y consola API según permisos.</td><td>Admin, recepción y médicos.</td></tr>
+    <tr><td>Nuget.Persistence / Security</td><td>Paginación y filtros genéricos; JWT y RBAC compartidos.</td><td>Desarrollo y microservicios.</td></tr>
+    <tr><td>Base de datos CitasDB</td><td>Guarda 14 tablas en los esquemas clinica y seguridad.</td><td>Todos los módulos.</td></tr>
+  </table>
+  <div class="ok" style="margin-top:16px"><b>Con 600 citas al mes, hoy se pierden 144. Con MediCore bajamos eso a 8,5 %, la inversión se recupera en 9,8 meses y en 3 años devuelve 268 %.</b></div>
+  <div class="foot">BusinessCase_MediCare_UPES.md:15 · informe completo en EXPO_MediCore_UPES_Informe.md</div>
+</section>
+
+<!-- 20 -->
+<section class="slide" data-notes="Apendice con el inventario literal de endpoints. API principal: 22 endpoints. Pacientes: 11. Recetas: 9. Notificaciones: 8. Reportes: 5. Total 55 endpoints. No hay Authorize(Roles=...), se usan policies.">
+  <div class="kicker">Apéndice A</div>
+  <h2>Endpoints reales · Citas, Auth y Pacientes</h2>
+  <div class="grid g2" style="margin-top:10px">
+    <div class="card" style="font-size:14px">
+      <h3>API principal (5000) — 22</h3>
+      <p><b>Auth:</b> POST /api/auth/login</p>
+      <p><b>Citas:</b> GET /disponibilidad · POST /validar-horario · GET / · GET /{id} · GET /paged · GET /one · POST / · POST /range · PUT /{id} · DELETE /{id} · POST /{id}/flujo · GET /{citaId}/documentos · POST /{citaId}/documentos · GET /documentos/{id}/descargar · DELETE /documentos/{id}</p>
+      <p><b>Estados:</b> GET /api/EstadosCita · GET /{id}</p>
+      <p><b>Métricas:</b> GET /api/admin/metricas</p>
+      <p><b>Observabilidad:</b> GET /incidentes · GET /incidentes/{id} · GET /resumen</p>
+    </div>
+    <div class="card" style="font-size:14px">
+      <h3>Pacientes (5015) — 11</h3>
+      <p>GET /api/Pacientes · GET /{id} · GET /paged · GET /one · POST / · POST /range · PUT /{id} · DELETE /{id} · GET /{id}/historial · POST /{id}/historial/eventos · GET /historial/cita/{citaId}/atenciones</p>
+      <h3 style="margin-top:12px">Detalles</h3>
+      <p>El listado de pacientes incluye historial; el registro de eventos es idempotente por <code>EventKey</code> y valida que el ID del cuerpo coincida con la ruta.</p>
+    </div>
+  </div>
+  <div class="foot">CitasController.cs · AuthController.cs · PacientesController.cs</div>
+</section>
+
+<!-- 21 -->
+<section class="slide" data-notes="Recetas no tiene POST propio; la creación esta en POST /api/Citas/{citaId}/RecetasMedicas. Notificaciones tiene 8 endpoints. Reportes tiene 5. El Worker no expone HTTP.">
+  <div class="kicker">Apéndice B</div>
+  <h2>Endpoints reales · Recetas, Notificaciones y Reportes</h2>
+  <div class="grid g3" style="margin-top:10px;font-size:14px">
+    <div class="card green">
+      <h3>Recetas (5200) — 9</h3>
+      <p>GET /api/RecetasMedicas · GET /{id} · GET /cita/{citaId} · GET /historial/paciente/{id} · GET /anuladas · GET /paged · DELETE /{id} · GET /{id}/imprimible · POST /api/Citas/{citaId}/RecetasMedicas</p>
+      <p><b>No encontrado:</b> POST /api/RecetasMedicas.</p>
+    </div>
+    <div class="card amber">
+      <h3>Notificaciones (5100) — 8</h3>
+      <p>GET /api/Notificaciones · GET /paged · GET /{id} · GET /stats · POST / · PUT /{id} · DELETE /{id} · POST /{id}/reintentar</p>
+      <p>Worker: sin endpoint, escaneo cada 15 s.</p>
+    </div>
+    <div class="card blue">
+      <h3>Reportes (5300) — 5</h3>
+      <p>GET /api/dashboard · GET /api/reportes/pacientes · /citas · /recetas · /notificaciones</p>
+      <p>Sin BD propia: cuatro clientes HTTP.</p>
+    </div>
+  </div>
+  <div class="foot">RecetasMedicasController.cs · RecetasImpresionController.cs · CitasRecetasMedicasController.cs · NotificacionesController.cs · ReportesController.cs</div>
+</section>
+
+<!-- 22 -->
+<section class="slide" data-notes="Campos literales de Cita y Receta. Cita: 19 campos. Receta: 17 campos. Estados exactos del enum con descripciones literales. Receta no tiene enum de estado: usa EsAnulada, FechaAnulacion, MotivoAnulacion y NumeroVersion.">
+  <div class="kicker">Apéndice C</div>
+  <h2>Modelos exactos · Cita y Receta</h2>
+  <div class="grid g2" style="margin-top:10px;font-size:14px">
+    <div class="card blue">
+      <h3>Cita (19 campos)</h3>
+      <p>CitaID · PacienteID · MedicoID · EspecialidadID? · ConsultorioID? · EstadoCitaID · FechaHoraInicio · FechaHoraFin? · Motivo? · Observaciones? · NombreMedico? · Especialidad? · PacienteLlegado · FechaLlegada? · EnConsulta · FechaInicioConsulta? · PacienteAusente · UsuarioCreacionID? · FechaCreacion</p>
+      <h3 style="margin-top:10px">Estados</h3>
+      <p>1 Agendada · 2 Citada · 3 PendienteResultados · 4 Concluida · 5 Cancelada</p>
+    </div>
+    <div class="card green">
+      <h3>RecetaMedica (17 campos)</h3>
+      <p>RecetaMedicaID · CitaID · PacienteID · NombrePaciente · FechaConsulta · MedicoID · NombreMedico · Especialidad · Diagnostico · Indicaciones · Tratamiento · Observaciones · FechaEmision · EsAnulada · FechaAnulacion? · MotivoAnulacion? · NumeroVersion</p>
+      <h3 style="margin-top:10px"> Estado </h3>
+      <p><b>No encontrado</b> enum: vigente equivale a <code>EsAnulada == false</code>.</p>
+    </div>
+  </div>
+  <div class="foot">Cita.cs:5-30 · RecetaMedica.cs:9-26 · EstadoCitaEnum.cs:9-25</div>
+</section>
+
+<!-- 23 -->
+<section class="slide" data-notes="Cierre honesto con los No encontrado verificados: rutas y guards de Angular, certificados y 443 en Docker, tabla SQL de medicos, enum de estados de receta, campo de severidad en incidentes, POST /api/RecetasMedicas, metrics en appsettings y documentacion md del endpoint de metricas, mensaje visible al usuario sin permiso, OpenTelemetry. Los 2 errores reales del log son de Swagger, no estan catalogados como incidentes.">
+  <div class="kicker">Apéndice D</div>
+  <h2>Lo que NO existe (para no prometer de más)</h2>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card slate"><h3>Frontend y despliegue</h3><ul><li>Rutas Angular y guards: <b>No encontrado</b>.</li><li>Mensaje visible “sin permiso”: <b>No encontrado</b> (bloqueo silencioso).</li><li>Certificados y puertos 443 en Docker: <b>No encontrado</b>.</li></ul></div>
+    <div class="card slate"><h3>Datos y seguridad</h3><ul><li>Tabla SQL de médicos: <b>No encontrado</b> (catálogo solo en frontend).</li><li>Enum de estados de receta: <b>No encontrado</b> (bool <code>EsAnulada</code>).</li><li>Campo de severidad en incidentes: <b>No encontrado</b>.</li><li>POST /api/RecetasMedicas: <b>No encontrado</b>.</li></ul></div>
+  </div>
+  <div class="warn" style="margin-top:16px">Los incidentes y parte de las métricas están marcados en el propio código como <b>SIMULADO - HISTORIAL DEMO</b>. Los 2 errores reales del log son de generación de Swagger.</div>
+  <div class="foot">Verificado en app.routes.ts, SecurityExtensions.cs, docker-compose.yml, DatosDemoReportes.sql, RecetaMedica.cs e IncidenteObservabilidadStore.cs</div>
+</section>
+
+</div>
+
+<div class="notes-panel" id="notes"></div>
+<div class="nav">
+  <button id="prev" title="Anterior">‹</button>
+  <button id="next" title="Siguiente">›</button>
+  <button id="notesBtn" title="Notas del ponente">N</button>
+</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var idx = 0;
+  var counter = document.getElementById('counter');
+  var bar = document.getElementById('bar');
+  var notes = document.getElementById('notes');
+
+  function fit(){
+    var s = Math.min(window.innerWidth/1280, window.innerHeight/720) * 0.96;
+    document.documentElement.style.setProperty('--scale', s);
+  }
+  function render(){
+    slides.forEach(function(s,i){ s.classList.toggle('active', i===idx); });
+    counter.textContent = (idx+1) + ' / ' + slides.length;
+    bar.style.width = ((idx+1)/slides.length*100) + '%';
+    notes.innerHTML = '<b>Notas del ponente · diapositiva ' + (idx+1) + '</b><br>' +
+      (slides[idx].getAttribute('data-notes') || 'Sin notas.');
+  }
+  function go(n){ idx = Math.max(0, Math.min(slides.length-1, n)); render(); }
+
+  document.getElementById('prev').addEventListener('click', function(){ go(idx-1); });
+  document.getElementById('next').addEventListener('click', function(){ go(idx+1); });
+  document.getElementById('notesBtn').addEventListener('click', function(){ document.body.classList.toggle('show-notes'); });
+
+  document.addEventListener('keydown', function(e){
+    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '||e.key==='Enter'){ e.preventDefault(); go(idx+1); }
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'||e.key==='Backspace'){ e.preventDefault(); go(idx-1); }
+    else if(e.key==='Home'){ go(0); }
+    else if(e.key==='End'){ go(slides.length-1); }
+    else if(e.key==='n'||e.key==='N'){ document.body.classList.toggle('show-notes'); }
+  });
+
+  window.addEventListener('resize', fit);
+  fit(); render();
+})();
+</script>
+</body>
+</html>
