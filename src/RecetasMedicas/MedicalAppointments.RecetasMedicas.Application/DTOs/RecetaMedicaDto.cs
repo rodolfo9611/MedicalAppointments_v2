@@ -19,5 +19,5 @@ public sealed class RecetaMedicaDto
     public bool EsAnulada { get; set; }
     public DateTime? FechaAnulacion { get; set; }
     public string? MotivoAnulacion { get; set; }
-    public long? RecetaAnteriorID { get; set; }
+    public int NumeroVersion { get; set; } = 1;
 }

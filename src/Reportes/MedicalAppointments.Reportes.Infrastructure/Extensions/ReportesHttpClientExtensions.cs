@@ -2,6 +2,7 @@ using MedicalAppointments.Reportes.Domain.Common;
 using MedicalAppointments.Reportes.Domain.Interfaces;
 using MedicalAppointments.Reportes.Infrastructure.Clients;
 using Microsoft.Extensions.DependencyInjection;
+using Nuget.Security;
 
 namespace MedicalAppointments.Reportes.Infrastructure.Extensions;
 
@@ -17,16 +18,20 @@ public static class ReportesHttpClientExtensions
         ArgumentNullException.ThrowIfNull(urls);
 
         services.AddHttpClient<IPacientesApiClient, PacientesApiClient>(client =>
-            client.BaseAddress = CreateBaseAddress(urls.Pacientes, "Pacientes"));
+            client.BaseAddress = CreateBaseAddress(urls.Pacientes, "Pacientes"))
+            .AddHttpMessageHandler<ServiceAuthHandler>();
 
         services.AddHttpClient<ICitasApiClient, CitasApiClient>(client =>
-            client.BaseAddress = CreateBaseAddress(urls.Citas, "Citas"));
+            client.BaseAddress = CreateBaseAddress(urls.Citas, "Citas"))
+            .AddHttpMessageHandler<ServiceAuthHandler>();
 
         services.AddHttpClient<IRecetasApiClient, RecetasApiClient>(client =>
-            client.BaseAddress = CreateBaseAddress(urls.Recetas, "Recetas"));
+            client.BaseAddress = CreateBaseAddress(urls.Recetas, "Recetas"))
+            .AddHttpMessageHandler<ServiceAuthHandler>();
 
         services.AddHttpClient<INotificacionesApiClient, NotificacionesApiClient>(client =>
-            client.BaseAddress = CreateBaseAddress(urls.Notificaciones, "Notificaciones"));
+            client.BaseAddress = CreateBaseAddress(urls.Notificaciones, "Notificaciones"))
+            .AddHttpMessageHandler<ServiceAuthHandler>();
 
         return services;
     }

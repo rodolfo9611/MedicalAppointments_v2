@@ -17,7 +17,7 @@ export class RecetasService {
 
   constructor(private http: HttpClient) {}
 
-  /** POST anidado: la receta se emite desde una cita Concluida. */
+  /** POST anidado: la receta se emite solo desde una cita EN CONSULTA del doctor. */
   emitirParaCita(citaId: number, receta: CrearRecetaDto): Observable<RecetaCreadaResponse> {
     return this.http.post<RecetaCreadaResponse>(`${this.apiUrl}/Citas/${citaId}/RecetasMedicas`, receta);
   }
@@ -75,8 +75,11 @@ export class RecetasService {
     return this.http.get<PagedResult<RecetaMedica>>(`${this.apiUrl}/RecetasMedicas/paged`, { params });
   }
 
+  /** Recepción puede imprimir; la emisión y edición son exclusivas del doctor. */
   getUrlImprimible(id: number): string {
-    return `${this.apiUrl}/RecetasMedicas/${id}/imprimible`;
+    const url = `${this.apiUrl}/RecetasMedicas/${id}/imprimible`;
+    const token = localStorage.getItem('medicare.hub.token');
+    return token ? `${url}?access_token=${encodeURIComponent(token)}` : url;
   }
 
   anular(id: number, motivo: string): Observable<void> {

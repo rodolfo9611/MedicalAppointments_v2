@@ -37,4 +37,13 @@ public sealed class DashboardDto
 
     /// <summary>Notificaciones generadas hoy.</summary>
     public int NotificacionesHoy { get; set; }
+
+    /// <summary>Citas y recetas de los últimos 7 días.</summary>
+    public List<DashboardTendenciaDto> TendenciaSemanal { get; set; } = new();
+
+    /// <summary>Citas y recetas de los últimos 6 meses.</summary>
+    public List<DashboardTendenciaDto> TendenciaMensual { get; set; } = new();
+
+    /// <summary>Distribución real de notificaciones por canal.</summary>
+    public List<DashboardCanalDto> DesgloseCanales { get; set; } = new();
 }

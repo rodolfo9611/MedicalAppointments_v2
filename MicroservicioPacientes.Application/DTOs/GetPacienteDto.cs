@@ -6,7 +6,7 @@ namespace MicroservicioPacientes.Application.DTOs;
 public class GetPacienteDto
 {
     /// <summary>Identificador del paciente (alias de Id).</summary>
-    public int PacienteID { get; set; }
+    public long PacienteID { get; set; }
 
     /// <summary>Nombre del paciente.</summary>
     public string Nombre { get; set; } = string.Empty;

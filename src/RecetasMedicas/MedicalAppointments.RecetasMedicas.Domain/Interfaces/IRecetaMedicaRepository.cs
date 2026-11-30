@@ -19,8 +19,8 @@ public interface IRecetaMedicaRepository : IRepository<RecetaMedica, long>
 
     Task<IReadOnlyList<RecetaMedica>> GetAnuladasAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Última receta anulada de una cita; se usa como RecetaAnteriorID de una corrección.</summary>
-    Task<long?> GetUltimaAnuladaIdByCitaIdAsync(long citaId, CancellationToken cancellationToken = default);
+    /// <summary>Siguiente correlativo de versión dentro de una cita (1, 2, 3...).</summary>
+    Task<int> GetSiguienteNumeroVersionByCitaIdAsync(long citaId, CancellationToken cancellationToken = default);
 
     Task<PagedResult<RecetaMedica>> GetPagedFilteredAsync(
         int pageNumber,

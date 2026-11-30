@@ -4,7 +4,7 @@ namespace MedicalAppointments.Reportes.Application.DTOs;
 public sealed class PacienteReportDto
 {
     /// <summary>Identificador del paciente.</summary>
-    public int PacienteID { get; set; }
+    public long PacienteID { get; set; }
 
     /// <summary>Nombre completo del paciente.</summary>
     public string NombreCompleto { get; set; } = string.Empty;
@@ -14,4 +14,13 @@ public sealed class PacienteReportDto
 
     /// <summary>Fecha de nacimiento del paciente.</summary>
     public DateTime FechaNacimiento { get; set; }
+
+    /// <summary>Código único del paciente.</summary>
+    public string CodigoPaciente { get; set; } = string.Empty;
+
+    /// <summary>Correo electrónico del paciente.</summary>
+    public string CorreoElectronico { get; set; } = string.Empty;
+
+    /// <summary>Teléfono del paciente.</summary>
+    public string Telefono { get; set; } = string.Empty;
 }

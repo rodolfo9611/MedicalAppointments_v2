@@ -6,7 +6,7 @@ using Nuget.Persistence.Implementations;
 
 namespace MicroservicioPacientes.Infrastructure;
 
-public class PacienteRepository : Repository<Paciente, int>, IPacienteRepository
+public class PacienteRepository : Repository<Paciente, long>, IPacienteRepository
 {
     private const string TipoEventoAtencionRegistrada = "AtencionRegistrada";
 
@@ -15,7 +15,7 @@ public class PacienteRepository : Repository<Paciente, int>, IPacienteRepository
     }
 
     public async Task<PagedResult<HistorialMedico>> GetHistorialPagedAsync(
-        int pacienteId,
+        long pacienteId,
         string? tipoEvento,
         DateTime? fechaDesde,
         DateTime? fechaHasta,

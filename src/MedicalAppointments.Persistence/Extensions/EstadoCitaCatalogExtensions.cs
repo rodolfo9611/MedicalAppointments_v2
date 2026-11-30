@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MedicalAppointments.Persistence.Extensions;
 
 /// <summary>
-/// Alinea el catálogo Estados_Cita con los estados oficiales sin asumir identificadores previos.
+/// Alinea el catálogo catalogos.EstadosCita con los estados oficiales sin asumir identificadores previos.
 /// La migración se hace por código (con sinónimos) y actualiza las citas existentes en la misma
 /// operación, conservando el CitaID.
 /// </summary>
@@ -50,12 +50,13 @@ public static class EstadoCitaCatalogExtensions
         {
             // EnsureCreated no altera bases de datos ya existentes; estas columnas son
             // snapshots obligatorios del catálogo de médicos/especialidades.
+            // El esquema coincide con DatabaseSchemas.Citas (clinica) en el diseño unificado.
             await dbContext.Database.ExecuteSqlRawAsync(
                 """
-                IF COL_LENGTH(N'Citas', N'NombreMedico') IS NULL
-                    ALTER TABLE [Citas] ADD [NombreMedico] nvarchar(150) NULL;
-                IF COL_LENGTH(N'Citas', N'Especialidad') IS NULL
-                    ALTER TABLE [Citas] ADD [Especialidad] nvarchar(150) NULL;
+                IF COL_LENGTH(N'clinica.Citas', N'NombreMedico') IS NULL
+                    ALTER TABLE [clinica].[Citas] ADD [NombreMedico] nvarchar(150) NULL;
+                IF COL_LENGTH(N'clinica.Citas', N'Especialidad') IS NULL
+                    ALTER TABLE [clinica].[Citas] ADD [Especialidad] nvarchar(150) NULL;
                 """,
                 cancellationToken);
         }
@@ -168,13 +169,13 @@ public static class EstadoCitaCatalogExtensions
             var ids = string.Join(", ", idsOficiales.OrderBy(id => id)
                 .Select(id => id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
-            var legacySql = "UPDATE [Estados_Cita] "
+            var legacySql = "UPDATE [clinica].[EstadosCita] "
                             + "SET [Codigo] = CONCAT(N'LEGACY_', [EstadoCitaID]), "
                             + "[Nombre] = CONCAT(N'Legado ', [EstadoCitaID]) "
                             + "WHERE [EstadoCitaID] NOT IN (" + ids + ");";
             await dbContext.Database.ExecuteSqlRawAsync(legacySql, cancellationToken);
 
-            var temporalSql = "UPDATE [Estados_Cita] "
+            var temporalSql = "UPDATE [clinica].[EstadosCita] "
                               + "SET [Codigo] = CONCAT(N'TMP_OFICIAL_', [EstadoCitaID]) "
                               + "WHERE [EstadoCitaID] IN (" + ids + ");";
             await dbContext.Database.ExecuteSqlRawAsync(temporalSql, cancellationToken);
@@ -194,18 +195,18 @@ public static class EstadoCitaCatalogExtensions
                 casosNombre.Add($"WHEN {oficial.Id} THEN {{{indiceNombre}}}");
             }
 
-            var definitivoSql = "UPDATE [Estados_Cita] SET "
+            var definitivoSql = "UPDATE [clinica].[EstadosCita] SET "
                                 + "[Codigo] = CASE [EstadoCitaID] " + string.Join(" ", casosCodigo) + " END, "
                                 + "[Nombre] = CASE [EstadoCitaID] " + string.Join(" ", casosNombre) + " END "
                                 + "WHERE [EstadoCitaID] IN (" + ids + ");";
             await dbContext.Database.ExecuteSqlRawAsync(definitivoSql, parametros, cancellationToken);
 
             await dbContext.Database.ExecuteSqlRawAsync(
-                "DELETE FROM [Estados_Cita] WHERE [EstadoCitaID] NOT IN (" + ids + ");",
+                "DELETE FROM [clinica].[EstadosCita] WHERE [EstadoCitaID] NOT IN (" + ids + ");",
                 cancellationToken);
 
             var maxId = idsOficiales.DefaultIfEmpty(0).Max();
-            var reseedSql = "DBCC CHECKIDENT(N'Estados_Cita', RESEED, "
+            var reseedSql = "DBCC CHECKIDENT(N'clinica.EstadosCita', RESEED, "
                             + maxId.ToString(System.Globalization.CultureInfo.InvariantCulture)
                             + ");";
             await dbContext.Database.ExecuteSqlRawAsync(reseedSql, cancellationToken);
@@ -237,10 +238,10 @@ public static class EstadoCitaCatalogExtensions
         }
 
         // IDENTITY_INSERT es un estado de sesión: debe ir en el mismo lote SQL que el INSERT.
-        var sql = "SET IDENTITY_INSERT [Estados_Cita] ON; "
-                  + "INSERT INTO [Estados_Cita] ([EstadoCitaID], [Codigo], [Nombre]) VALUES "
+        var sql = "SET IDENTITY_INSERT [clinica].[EstadosCita] ON; "
+                  + "INSERT INTO [clinica].[EstadosCita] ([EstadoCitaID], [Codigo], [Nombre]) VALUES "
                   + string.Join(", ", filas) + "; "
-                  + "SET IDENTITY_INSERT [Estados_Cita] OFF;";
+                  + "SET IDENTITY_INSERT [clinica].[EstadosCita] OFF;";
 
         await dbContext.Database.ExecuteSqlRawAsync(sql, parametros, cancellationToken);
     }

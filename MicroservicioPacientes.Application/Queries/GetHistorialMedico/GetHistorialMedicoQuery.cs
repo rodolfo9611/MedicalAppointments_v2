@@ -7,7 +7,7 @@ namespace MicroservicioPacientes.Application.Queries.GetHistorialMedico;
 
 /// <summary>Consulta paginada del historial clínico de un paciente.</summary>
 public sealed record GetHistorialMedicoQuery(
-    int PacienteId,
+    long PacienteId,
     string? TipoEvento,
     DateTime? FechaDesde,
     DateTime? FechaHasta,

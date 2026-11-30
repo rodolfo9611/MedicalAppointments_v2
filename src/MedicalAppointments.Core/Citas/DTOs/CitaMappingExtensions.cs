@@ -27,6 +27,11 @@ public static class CitaMappingExtensions
             Observaciones = cita.Observaciones,
             NombreMedico = cita.NombreMedico,
             Especialidad = cita.Especialidad,
+            PacienteLlegado = cita.PacienteLlegado,
+            FechaLlegada = cita.FechaLlegada,
+            EnConsulta = cita.EnConsulta,
+            FechaInicioConsulta = cita.FechaInicioConsulta,
+            PacienteAusente = cita.PacienteAusente,
             UsuarioCreacionID = cita.UsuarioCreacionID,
             FechaCreacion = cita.FechaCreacion
         };

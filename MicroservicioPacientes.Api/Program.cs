@@ -1,12 +1,35 @@
 using System.Text.Json.Serialization;
 using MediatR;
+using Serilog;
+using Serilog.Events;
 using MicroservicioPacientes.Application;
 using MicroservicioPacientes.Application.Queries.GetPacientes;
 using MicroservicioPacientes.Domain;
 using MicroservicioPacientes.Infrastructure;
 using Nuget.Persistence.Extensions;
+using Nuget.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var logDir = Environment.GetEnvironmentVariable("MEDICORE_LOG_DIR")
+             ?? Path.Combine(AppContext.BaseDirectory, "logs");
+Directory.CreateDirectory(logDir);
+var logFile = Path.Combine(logDir, "clinica-.txt");
+
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .Enrich.WithProperty("Api", "Pacientes")
+    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Api} {Message:lj} {Properties:j}{NewLine}{Exception}")
+    .WriteTo.File(logFile,
+        rollingInterval: RollingInterval.Day,
+        shared: true,
+        retainedFileCountLimit: 14,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Api} {Message:lj} {Properties:j}{NewLine}{Exception}")
+    .CreateLogger();
+
+builder.Host.UseSerilog();
 
 // Persistencia configurable por configuración: InMemory | SqlServer.
 builder.Services.AddConfiguredDbContext<ApplicationDbContext>(
@@ -31,17 +54,12 @@ builder.Services.AddSwaggerGen(c =>
         c.IncludeXmlComments(xmlPath, includeControllerXmlComments: true);
 });
 
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowAll", policy =>
-    {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
-    });
-});
+builder.Services.AddApiCors(builder.Configuration);
+builder.Services.AddApiSecurity(builder.Configuration);
 
 var app = builder.Build();
+
+Log.Information("Servicio {Api} iniciado. LogFile {LogFile}", "Pacientes", logFile);
 
 // Si se usa SQL Server se crea la base de datos de forma segura; en InMemory no aplica.
 if (string.Equals(builder.Configuration["Persistence:Provider"], "SqlServer", StringComparison.OrdinalIgnoreCase))
@@ -126,7 +144,9 @@ using (var scope = app.Services.CreateScope())
     context.SaveChanges();
 }
 
-app.UseCors("AllowAll");
+app.UseSerilogRequestLogging();
+app.UseCors(SecurityExtensions.CorsPolicy);
+app.UseApiSecurity();
 
 if (app.Environment.IsDevelopment())
 {
@@ -134,10 +154,16 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseAuthorization();
 app.MapControllers();
 
-app.Run();
+try
+{
+    app.Run();
+}
+finally
+{
+    Log.CloseAndFlush();
+}
 
 internal sealed record PacienteSemilla(
     string Nombre,

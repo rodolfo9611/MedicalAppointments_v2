@@ -6,7 +6,7 @@ using MicroservicioPacientes.Application.Mappings;
 namespace MicroservicioPacientes.Application.Commands.UpdatePaciente;
 
 /// <summary>Actualiza los datos maestros de un paciente existente.</summary>
-public sealed record UpdatePacienteCommand(int Id, UpdatePacienteDto Paciente) : IRequest<GetPacienteDto>;
+public sealed record UpdatePacienteCommand(long Id, UpdatePacienteDto Paciente) : IRequest<GetPacienteDto>;
 
 /// <summary>Manejador de <see cref="UpdatePacienteCommand"/>.</summary>
 public sealed class UpdatePacienteCommandHandler : IRequestHandler<UpdatePacienteCommand, GetPacienteDto>

@@ -1,6 +1,7 @@
 using MedicalAppointments.Domain.Citas.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Nuget.Persistence;
 
 namespace MedicalAppointments.Persistence.Citas.Configurations;
 
@@ -8,7 +9,7 @@ public class DocumentoClinicoConfiguration : IEntityTypeConfiguration<DocumentoC
 {
     public void Configure(EntityTypeBuilder<DocumentoClinico> builder)
     {
-        builder.ToTable("DocumentosClinicos");
+        builder.ToTable("DocumentosClinicos", DatabaseSchemas.Citas);
 
         builder.HasKey(d => d.DocumentoID);
         builder.Property(d => d.DocumentoID).ValueGeneratedOnAdd();
@@ -21,7 +22,17 @@ public class DocumentoClinicoConfiguration : IEntityTypeConfiguration<DocumentoC
         builder.Property(d => d.Contenido).IsRequired();
         builder.Property(d => d.TamanoBytes).IsRequired();
         builder.Property(d => d.NombreMedico).HasMaxLength(200);
-        builder.Property(d => d.FechaCarga).IsRequired();
+        builder.Property(d => d.FechaCarga).IsRequired().HasDefaultValueSql("SYSUTCDATETIME()");
+
+        builder.HasOne<Cita>()
+            .WithMany()
+            .HasForeignKey(d => d.CitaID)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<Usuario>()
+            .WithMany()
+            .HasForeignKey(d => d.UsuarioCargaID)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(d => d.CitaID)
             .HasDatabaseName("IX_DocumentosClinicos_CitaID");

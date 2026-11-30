@@ -4,8 +4,10 @@ using MedicalAppointments.Reportes.Application.Queries.Citas;
 using MedicalAppointments.Reportes.Application.Queries.Notificaciones;
 using MedicalAppointments.Reportes.Application.Queries.Pacientes;
 using MedicalAppointments.Reportes.Application.Queries.Recetas;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Nuget.Persistence.Common;
+using Nuget.Security;
 
 namespace MedicalAppointments.Reportes.Api.Controllers;
 
@@ -14,6 +16,7 @@ namespace MedicalAppointments.Reportes.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/reportes")]
+[Authorize(Policy = Policies.Admin)]
 public sealed class ReportesController : ControllerBase
 {
     private readonly IMediator _mediator;

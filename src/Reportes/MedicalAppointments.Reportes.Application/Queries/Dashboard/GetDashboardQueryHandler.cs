@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediatR;
 using MedicalAppointments.Reportes.Application.DTOs;
 using MedicalAppointments.Reportes.Domain.Common;
@@ -5,6 +6,7 @@ using MedicalAppointments.Reportes.Domain.DTOs;
 using MedicalAppointments.Reportes.Domain.Interfaces;
 using MedicalAppointments.Reportes.Domain.Requests;
 using Microsoft.Extensions.Logging;
+using Nuget.Persistence.Common;
 
 namespace MedicalAppointments.Reportes.Application.Queries.Dashboard;
 
@@ -102,6 +104,15 @@ public sealed class GetDashboardQueryHandler : IRequestHandler<GetDashboardQuery
             }, cancellationToken),
             nameof(DashboardDto.NotificacionesHoy), 0, cancellationToken);
 
+        // Las gráficas del dashboard son agregados: Admin las consulta sin recibir
+        // el detalle clínico de citas, historias ni recetas.
+        var citasParaTendencia = await SafeAsync<PagedDto<List<CitaReadDto>>?>(
+            () => _citasClient.GetPagedAsync(new CitaFilterRequest { PageNumber = 1, PageSize = 5000 }, cancellationToken),
+            "Dashboard.Tendencia.Citas", null, cancellationToken);
+        var recetasParaTendencia = await SafeAsync<PagedDto<List<RecetaReadDto>>?>(
+            () => _recetasClient.GetPagedAsync(new RecetaFilterRequest { PageNumber = 1, PageSize = 5000, IncluirAnuladas = false }, cancellationToken),
+            "Dashboard.Tendencia.Recetas", null, cancellationToken);
+
         return new DashboardDto
         {
             TotalPacientes = totalPacientes,
@@ -114,8 +125,72 @@ public sealed class GetDashboardQueryHandler : IRequestHandler<GetDashboardQuery
             NotificacionesGeneradas = notificacionesGeneradas,
             CitasHoy = citasHoy,
             RecetasHoy = recetasHoy,
-            NotificacionesHoy = notificacionesHoy
+            NotificacionesHoy = notificacionesHoy,
+            TendenciaSemanal = ConstruirTendencia(7, mensual: false, hoy, citasParaTendencia?.Data, recetasParaTendencia?.Data),
+            TendenciaMensual = ConstruirTendencia(6, mensual: true, hoy, citasParaTendencia?.Data, recetasParaTendencia?.Data),
+            DesgloseCanales = (stats?.DesgloseCanales ?? new())
+                .Select(c => new DashboardCanalDto { Canal = c.Canal, Cantidad = c.Cantidad })
+                .ToList()
         };
+    }
+
+    private static List<DashboardTendenciaDto> ConstruirTendencia(
+        int cantidad,
+        bool mensual,
+        DateTime hoy,
+        List<CitaReadDto>? citas,
+        List<RecetaReadDto>? recetas)
+    {
+        var cultura = CultureInfo.GetCultureInfo("es-ES");
+        var fechas = Enumerable.Range(0, cantidad)
+            .Select(i =>
+            {
+                var fecha = mensual
+                    ? hoy.AddMonths(-(cantidad - 1 - i))
+                    : hoy.AddDays(-(cantidad - 1 - i));
+                return mensual ? new DateTime(fecha.Year, fecha.Month, 1) : fecha;
+            })
+            .ToList();
+
+        var puntos = fechas.Select(fecha =>
+        {
+            var etiqueta = fecha.ToString(mensual ? "MMM" : "ddd", cultura).TrimEnd('.');
+            return new DashboardTendenciaDto
+            {
+                Etiqueta = etiqueta.Length == 0
+                    ? etiqueta
+                    : char.ToUpperInvariant(etiqueta[0]) + etiqueta[1..].ToLowerInvariant()
+            };
+        }).ToList();
+
+        var indice = new Dictionary<string, int>();
+        for (var i = 0; i < fechas.Count; i++)
+        {
+            indice[fechas[i].ToString(mensual ? "yyyy-MM" : "yyyy-MM-dd", cultura)] = i;
+        }
+
+        foreach (var cita in citas ?? new())
+        {
+            var clave = cita.FechaHoraInicio.ToString(mensual ? "yyyy-MM" : "yyyy-MM-dd", cultura);
+            if (indice.TryGetValue(clave, out var pos))
+            {
+                puntos[pos].Citas++;
+            }
+        }
+
+        foreach (var receta in recetas ?? new())
+        {
+            var fecha = receta.FechaEmision.Kind == DateTimeKind.Utc
+                ? receta.FechaEmision.ToLocalTime()
+                : receta.FechaEmision;
+            var clave = fecha.ToString(mensual ? "yyyy-MM" : "yyyy-MM-dd", cultura);
+            if (indice.TryGetValue(clave, out var pos))
+            {
+                puntos[pos].Recetas++;
+            }
+        }
+
+        return puntos;
     }
 
     private async Task<T> SafeAsync<T>(Func<Task<T>> action, string metrica, T fallback, CancellationToken cancellationToken)

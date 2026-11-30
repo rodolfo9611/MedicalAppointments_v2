@@ -24,7 +24,7 @@ public static class RecetaMedicaMappingExtensions
         EsAnulada = receta.EsAnulada,
         FechaAnulacion = receta.FechaAnulacion,
         MotivoAnulacion = receta.MotivoAnulacion,
-        RecetaAnteriorID = receta.RecetaAnteriorID
+        NumeroVersion = receta.NumeroVersion
     };
 
     public static PagedResult<RecetaMedicaDto> ToPagedDto(this PagedResult<RecetaMedica> paged) => new()

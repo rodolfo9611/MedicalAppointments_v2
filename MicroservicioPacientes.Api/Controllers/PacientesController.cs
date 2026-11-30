@@ -14,7 +14,10 @@ using MicroservicioPacientes.Application.Queries.GetPacienteOneBy;
 using MicroservicioPacientes.Application.Queries.GetPacientes;
 using MicroservicioPacientes.Application.Queries.GetPacientesPaged;
 using MicroservicioPacientes.Application.Queries.GetSecuenciasAtencion;
+using Microsoft.AspNetCore.Authorization;
 using Nuget.Persistence.Common;
+using Nuget.Security;
+using Serilog;
 
 namespace MicroservicioPacientes.Api.Controllers;
 
@@ -23,6 +26,7 @@ namespace MicroservicioPacientes.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = Policies.Clinico)]
 public class PacientesController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -51,10 +55,10 @@ public class PacientesController : ControllerBase
     /// <param name="id">Identificador del paciente.</param>
     /// <param name="cancellationToken">Token de cancelación.</param>
     /// <returns>El paciente solicitado o 404 si no existe.</returns>
-    [HttpGet("{id:int}")]
+    [HttpGet("{id:long}")]
     [ProducesResponseType(typeof(GetPacienteDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken)
     {
         var paciente = await _mediator.Send(new GetPacienteByIdQuery(id), cancellationToken);
         if (paciente is null) return NotFound();
@@ -93,6 +97,7 @@ public class PacientesController : ControllerBase
         }
         catch (ValidationException ex)
         {
+            Log.Warning(ex, "Validación en {Endpoint} TraceId {TraceId}", Request.Path.Value ?? "desconocido", TraceId());
             return BadRequest(new HttpResponse<object> { Success = false, Message = ex.Message });
         }
     }
@@ -120,6 +125,7 @@ public class PacientesController : ControllerBase
         }
         catch (ValidationException ex)
         {
+            Log.Warning(ex, "Validación en {Endpoint} TraceId {TraceId}", Request.Path.Value ?? "desconocido", TraceId());
             return BadRequest(new HttpResponse<object> { Success = false, Message = ex.Message });
         }
     }
@@ -138,10 +144,14 @@ public class PacientesController : ControllerBase
         try
         {
             var creado = await _mediator.Send(new CreatePacienteCommand(paciente), cancellationToken);
+            Log.Information(
+                "Usuario {Usuario} creó paciente {PacienteId} TraceId {TraceId}",
+                UsuarioToken(), creado.PacienteID, TraceId());
             return CreatedAtAction(nameof(GetById), new { id = creado.PacienteID }, creado);
         }
         catch (DuplicateCodigoPacienteException ex)
         {
+            Log.Warning(ex, "Conflicto en {Endpoint} TraceId {TraceId}", Request.Path.Value ?? "desconocido", TraceId());
             return Conflict(new HttpResponse<object> { Success = false, Message = ex.Message });
         }
     }
@@ -170,6 +180,7 @@ public class PacientesController : ControllerBase
         }
         catch (DuplicateCodigoPacienteException ex)
         {
+            Log.Warning(ex, "Conflicto en {Endpoint} TraceId {TraceId}", Request.Path.Value ?? "desconocido", TraceId());
             return Conflict(new HttpResponse<object> { Success = false, Message = ex.Message });
         }
     }
@@ -181,15 +192,18 @@ public class PacientesController : ControllerBase
     /// <param name="paciente">Nuevos datos maestros del paciente.</param>
     /// <param name="cancellationToken">Token de cancelación.</param>
     /// <returns>204 si se actualizó, 404 si no existe o 409 si el código ya está en uso.</returns>
-    [HttpPut("{id:int}")]
+    [HttpPut("{id:long}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdatePacienteDto paciente, CancellationToken cancellationToken)
+    public async Task<IActionResult> Update(long id, [FromBody] UpdatePacienteDto paciente, CancellationToken cancellationToken)
     {
         try
         {
             await _mediator.Send(new UpdatePacienteCommand(id, paciente), cancellationToken);
+            Log.Information(
+                "Usuario {Usuario} actualizó paciente {PacienteId} TraceId {TraceId}",
+                UsuarioToken(), id, TraceId());
             return NoContent();
         }
         catch (PacienteNotFoundException)
@@ -198,6 +212,7 @@ public class PacientesController : ControllerBase
         }
         catch (DuplicateCodigoPacienteException ex)
         {
+            Log.Warning(ex, "Conflicto en {Endpoint} TraceId {TraceId}", Request.Path.Value ?? "desconocido", TraceId());
             return Conflict(new HttpResponse<object> { Success = false, Message = ex.Message });
         }
     }
@@ -208,13 +223,17 @@ public class PacientesController : ControllerBase
     /// <param name="id">Identificador del paciente.</param>
     /// <param name="cancellationToken">Token de cancelación.</param>
     /// <returns>204 si se eliminó, 404 si no existe.</returns>
-    [HttpDelete("{id:int}")]
+    [HttpDelete("{id:long}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
     {
         var eliminado = await _mediator.Send(new DeletePacienteCommand(id), cancellationToken);
         if (!eliminado) return NotFound();
+
+        Log.Information(
+            "Usuario {Usuario} eliminó paciente {PacienteId} TraceId {TraceId}",
+            UsuarioToken(), id, TraceId());
         return NoContent();
     }
 
@@ -229,12 +248,12 @@ public class PacientesController : ControllerBase
     /// <param name="pageSize">Tamaño de página.</param>
     /// <param name="cancellationToken">Token de cancelación.</param>
     /// <returns>Página de eventos del historial clínico.</returns>
-    [HttpGet("{id:int}/historial")]
+    [HttpGet("{id:long}/historial")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetHistorial(
-        int id,
+        long id,
         [FromQuery] string? tipoEvento = null,
         [FromQuery] DateTime? fechaDesde = null,
         [FromQuery] DateTime? fechaHasta = null,
@@ -261,12 +280,12 @@ public class PacientesController : ControllerBase
     /// <param name="evento">Evento a registrar (mismo contrato usado por Citas).</param>
     /// <param name="cancellationToken">Token de cancelación.</param>
     /// <returns>OK indicando si el evento fue creado o ya existía.</returns>
-    [HttpPost("{id:int}/historial/eventos")]
+    [HttpPost("{id:long}/historial/eventos")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RegistrarEventoHistorial(
-        int id,
+        long id,
         [FromBody] EventoHistorialRequestDto evento,
         CancellationToken cancellationToken)
     {
@@ -313,5 +332,19 @@ public class PacientesController : ControllerBase
     {
         var secuencias = await _mediator.Send(new GetSecuenciasAtencionQuery(citaId), cancellationToken);
         return Ok(secuencias);
+    }
+
+    private string UsuarioToken() =>
+        User.FindFirst("nombre")?.Value ?? User.FindFirst("sub")?.Value ?? "servicio-interno";
+
+    private string TraceId()
+    {
+        if (HttpContext.Request.Headers.TryGetValue("X-Trace-Id", out var valor))
+        {
+            var traza = valor.ToString();
+            if (!string.IsNullOrWhiteSpace(traza)) return traza;
+        }
+
+        return HttpContext.TraceIdentifier;
     }
 }

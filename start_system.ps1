@@ -1,6 +1,6 @@
-﻿# Script para iniciar todos los servicios del proyecto MediCare Hub
+﻿# Script para iniciar todos los servicios del proyecto MediCore
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  Iniciando Ecosistema MediCare Hub (UPES 2026)" -ForegroundColor Cyan
+Write-Host "  Iniciando Ecosistema MediCore (UPES 2026)" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $root = $PSScriptRoot

@@ -22,5 +22,6 @@ public class RecetaMedica
     public bool EsAnulada { get; set; }
     public DateTime? FechaAnulacion { get; set; }
     public string? MotivoAnulacion { get; set; }
-    public long? RecetaAnteriorID { get; set; }
+    /// <summary>Correlativo de la receta dentro de la cita (1 = original, 2 = corrección, ...).</summary>
+    public int NumeroVersion { get; set; } = 1;
 }

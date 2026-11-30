@@ -6,12 +6,12 @@ namespace MedicalAppointments.Reportes.Domain.DTOs;
 public sealed class PacienteReadDto
 {
     /// <summary>Identificador del paciente.</summary>
-    public int Id { get; set; }
+    public long Id { get; set; }
 
     /// <summary>
     /// Alias del identificador para soportar contratos que exponen <c>PacienteID</c>.
     /// </summary>
-    public int PacienteID
+    public long PacienteID
     {
         get => Id;
         set => Id = value;
@@ -28,4 +28,13 @@ public sealed class PacienteReadDto
 
     /// <summary>Fecha de nacimiento del paciente.</summary>
     public DateTime FechaNacimiento { get; set; }
+
+    /// <summary>Código único del paciente.</summary>
+    public string? CodigoPaciente { get; set; }
+
+    /// <summary>Correo electrónico del paciente.</summary>
+    public string? CorreoElectronico { get; set; }
+
+    /// <summary>Teléfono del paciente.</summary>
+    public string? Telefono { get; set; }
 }

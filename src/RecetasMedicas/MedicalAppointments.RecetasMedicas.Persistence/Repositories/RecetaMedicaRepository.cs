@@ -51,15 +51,18 @@ public class RecetaMedicaRepository : Repository<RecetaMedica, long>, IRecetaMed
             .OrderByDescending(r => r.FechaAnulacion)
             .ToListAsync(cancellationToken);
 
-    public async Task<long?> GetUltimaAnuladaIdByCitaIdAsync(
+    public async Task<int> GetSiguienteNumeroVersionByCitaIdAsync(
         long citaId,
         CancellationToken cancellationToken = default)
-        => await _context.RecetasMedicas
+    {
+        var ultimaVersion = await _context.RecetasMedicas
             .AsNoTracking()
-            .Where(r => r.CitaID == citaId && r.EsAnulada)
-            .OrderByDescending(r => r.RecetaMedicaID)
-            .Select(r => (long?)r.RecetaMedicaID)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Where(r => r.CitaID == citaId)
+            .Select(r => (int?)r.NumeroVersion)
+            .MaxAsync(cancellationToken);
+
+        return ultimaVersion.GetValueOrDefault() + 1;
+    }
 
     public async Task<PagedResult<RecetaMedica>> GetPagedFilteredAsync(
         int pageNumber,

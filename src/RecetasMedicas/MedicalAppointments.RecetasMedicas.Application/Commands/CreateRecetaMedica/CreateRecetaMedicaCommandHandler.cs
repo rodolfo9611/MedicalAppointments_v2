@@ -71,16 +71,20 @@ public sealed class CreateRecetaMedicaCommandHandler
             return ApplicationResult<RecetaMedicaDto>.Fail(404, $"No existe la cita #{request.CitaID}.");
         }
 
-        var estadoEsConcluida = cita.EstadoCitaID == EstadoConcluida ||
-            string.Equals(cita.EstadoTexto, "Concluida", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(cita.EstadoNombre, "Concluida", StringComparison.OrdinalIgnoreCase);
+        if (request.MedicoIDToken is > 0 && cita.MedicoID != request.MedicoIDToken.Value)
+        {
+            return ApplicationResult<RecetaMedicaDto>.Fail(
+                404, $"La cita #{request.CitaID} no pertenece al doctor autenticado.");
+        }
 
-        if (!estadoEsConcluida)
+        // El botón de receta solo se habilita EN CONSULTA. El flag viaja en el
+        // snapshot de Citas, así que la validación no depende del frontend.
+        if (!cita.EnConsulta)
         {
             return ApplicationResult<RecetaMedicaDto>.Fail(
                 422,
-                $"Solo se pueden emitir recetas para citas concluidas. La cita #{request.CitaID} tiene estado " +
-                $"'{(string.IsNullOrWhiteSpace(cita.EstadoTexto) ? cita.EstadoCitaID.ToString() : cita.EstadoTexto)}'.");
+                $"La receta solo se habilita cuando la cita está EN CONSULTA. " +
+                $"La cita #{request.CitaID} aún no fue iniciada por su doctor.");
         }
 
         IReadOnlyList<int> secuencias;
@@ -95,14 +99,8 @@ public sealed class CreateRecetaMedicaCommandHandler
                 502, $"No se pudieron consultar las atenciones de la cita #{request.CitaID}: {ex.Message}");
         }
 
-        if (secuencias.Count == 0)
-        {
-            return ApplicationResult<RecetaMedicaDto>.Fail(
-                422,
-                $"La cita #{request.CitaID} no tiene al menos una atención médica registrada; " +
-                "registre la atención antes de emitir la receta.");
-        }
-
+        // En el flujo nuevo la atención se registra automáticamente al cerrar la
+        // cita. Si todavía no existe, se admite la receta en consulta sin secuencia.
         PacienteSnapshotDto? paciente;
         try
         {
@@ -121,7 +119,7 @@ public sealed class CreateRecetaMedicaCommandHandler
                 404, $"No se encontró el paciente #{cita.PacienteID} asociado a la cita #{request.CitaID}.");
         }
 
-        var recetaAnteriorId = await _repository.GetUltimaAnuladaIdByCitaIdAsync(request.CitaID, cancellationToken);
+        var numeroVersion = await _repository.GetSiguienteNumeroVersionByCitaIdAsync(request.CitaID, cancellationToken);
 
         var receta = new RecetaMedica
         {
@@ -138,7 +136,7 @@ public sealed class CreateRecetaMedicaCommandHandler
             Observaciones = string.IsNullOrWhiteSpace(request.Observaciones) ? null : request.Observaciones.Trim(),
             FechaEmision = DateTime.UtcNow,
             EsAnulada = false,
-            RecetaAnteriorID = recetaAnteriorId
+            NumeroVersion = numeroVersion
         };
 
         // Persistencia primero: ningún fallo externo puede hacer perder la receta.
@@ -159,7 +157,7 @@ public sealed class CreateRecetaMedicaCommandHandler
                     CitaID: receta.CitaID,
                     EstadoCitaID: EstadoConcluida,
                     RecetaMedicaID: id,
-                    SecuenciaAtencion: secuencias.Max()),
+                    SecuenciaAtencion: secuencias.Count == 0 ? null : secuencias.Max()),
                 cancellationToken);
         }
         catch (Exception ex)

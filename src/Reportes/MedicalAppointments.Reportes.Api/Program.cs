@@ -1,11 +1,34 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using MediatR;
+using Serilog;
+using Serilog.Events;
 using MedicalAppointments.Reportes.Application.Queries.Dashboard;
 using MedicalAppointments.Reportes.Domain.Common;
 using MedicalAppointments.Reportes.Infrastructure.Extensions;
+using Nuget.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var logDir = Environment.GetEnvironmentVariable("MEDICORE_LOG_DIR")
+             ?? Path.Combine(AppContext.BaseDirectory, "logs");
+Directory.CreateDirectory(logDir);
+var logFile = Path.Combine(logDir, "clinica-.txt");
+
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .Enrich.WithProperty("Api", "Reportes")
+    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Api} {Message:lj} {Properties:j}{NewLine}{Exception}")
+    .WriteTo.File(logFile,
+        rollingInterval: RollingInterval.Day,
+        shared: true,
+        retainedFileCountLimit: 14,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Api} {Message:lj} {Properties:j}{NewLine}{Exception}")
+    .CreateLogger();
+
+builder.Host.UseSerilog();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -34,15 +57,8 @@ builder.Services.AddSwaggerGen(options =>
     }
 });
 
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowAll", policy =>
-    {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
-    });
-});
+builder.Services.AddApiCors(builder.Configuration);
+builder.Services.AddApiSecurity(builder.Configuration);
 
 var apiUrls = builder.Configuration.GetSection(ApiUrlsOptions.SectionName).Get<ApiUrlsOptions>() ?? new ApiUrlsOptions();
 builder.Services.AddReportesApiClients(apiUrls);
@@ -52,7 +68,11 @@ builder.Services.AddMediatR(cfg =>
 
 var app = builder.Build();
 
-app.UseCors("AllowAll");
+Log.Information("Servicio {Api} iniciado. LogFile {LogFile}", "Reportes", logFile);
+
+app.UseSerilogRequestLogging();
+app.UseCors(SecurityExtensions.CorsPolicy);
+app.UseApiSecurity();
 
 if (app.Environment.IsDevelopment())
 {
@@ -62,4 +82,11 @@ if (app.Environment.IsDevelopment())
 
 app.MapControllers();
 
-app.Run();
+try
+{
+    app.Run();
+}
+finally
+{
+    Log.CloseAndFlush();
+}

@@ -64,9 +64,25 @@ export class CitasService {
     return this.http.put<void>(`${this.apiUrl}/Citas/${id}`, this.toUpdateDto(datos));
   }
 
-  /** Alias explícitamente tipado para el nuevo contrato del proceso clínico. */
+  /** Alias explícitamente tipado para el contrato legacy (sin flags de flujo). */
   updateProceso(id: number, datos: UpdateCitaDto): Observable<void> {
     return this.update(id, datos);
+  }
+
+  /** Endpoint del flujo clínico con los 5 estados oficiales y sus flags. */
+  ejecutarFlujo(
+    id: number,
+    accion: 'Llegada' | 'NoLlego' | 'EnConsulta' | 'Concluida' | 'PendienteResultados' | 'Ausentado' | 'Reagendar',
+    motivo?: string,
+    nuevaFechaHoraInicio?: string,
+    nuevaFechaHoraFin?: string
+  ): Observable<Cita> {
+    return this.http.post<Cita>(`${this.apiUrl}/Citas/${id}/flujo`, {
+      accion,
+      motivo,
+      nuevaFechaHoraInicio,
+      nuevaFechaHoraFin
+    });
   }
 
   // DELETE /api/Citas/{id}
@@ -89,7 +105,9 @@ export class CitasService {
   }
 
   urlDescargaDocumento(documentoId: number): string {
-    return `${this.apiUrl}/Citas/documentos/${documentoId}/descargar`;
+    const url = `${this.apiUrl}/Citas/documentos/${documentoId}/descargar`;
+    const token = localStorage.getItem('medicare.hub.token');
+    return token ? `${url}?access_token=${encodeURIComponent(token)}` : url;
   }
 
   eliminarDocumento(documentoId: number): Observable<void> {

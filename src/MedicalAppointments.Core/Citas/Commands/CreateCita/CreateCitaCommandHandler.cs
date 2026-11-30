@@ -1,4 +1,5 @@
 ﻿using MediatR;
+using MedicalAppointments.Core.Citas.Common;
 using MedicalAppointments.Domain.Citas.Entities;
 using MedicalAppointments.Domain.Citas.Enums;
 using MedicalAppointments.Domain.Citas.Integration;
@@ -27,7 +28,8 @@ public class CreateCitaCommandHandler : IRequestHandler<CreateCitaCommand, long>
             MedicoID = request.MedicoID,
             EspecialidadID = request.EspecialidadID,
             ConsultorioID = request.ConsultorioID,
-            EstadoCitaID = (int)EstadoCitaEnum.Agendada,
+            // La recepción agenda en CITADO: el doctor ya puede verla en su panel.
+            EstadoCitaID = (int)EstadoCitaEnum.Citada,
             FechaHoraInicio = request.FechaHoraInicio,
             FechaHoraFin = request.FechaHoraFin,
             Motivo = request.Motivo,
@@ -38,7 +40,7 @@ public class CreateCitaCommandHandler : IRequestHandler<CreateCitaCommand, long>
             FechaCreacion = DateTime.UtcNow
         };
 
-        var id = await _citaRepository.AddAsync(cita);
+        var id = await _citaRepository.CrearCitaConDisponibilidadAsync(cita, cancellationToken);
 
         await _historialClinicoClient.RegistrarEventoAsync(new EventoHistorialRequest(
             PacienteID: cita.PacienteID,
@@ -60,8 +62,7 @@ public class CreateCitaCommandHandler : IRequestHandler<CreateCitaCommand, long>
             throw new ArgumentException("El MedicoID debe ser mayor a 0.");
         if (request.FechaHoraInicio == default)
             throw new ArgumentException("La fecha y hora de inicio son obligatorias.");
-        if (request.FechaHoraFin.HasValue && request.FechaHoraFin <= request.FechaHoraInicio)
-            throw new ArgumentException("La fecha de fin debe ser posterior a la fecha de inicio.");
+        HorarioCita.AsegurarValido(request.FechaHoraInicio, request.FechaHoraFin);
         if (!Enum.IsDefined(typeof(EstadoCitaEnum), request.EstadoCitaID))
             throw new ArgumentException("El estado de la cita no es válido.");
         if (request.Motivo is { Length: > 1000 })

@@ -20,6 +20,12 @@ public class GetCitaDto
     public string? Observaciones { get; set; }
     public string? NombreMedico { get; set; }
     public string? Especialidad { get; set; }
+    public bool PacienteLlegado { get; set; }
+    public DateTime? FechaLlegada { get; set; }
+    public bool EnConsulta { get; set; }
+    public DateTime? FechaInicioConsulta { get; set; }
+    public bool PacienteAusente { get; set; }
+
     public int? UsuarioCreacionID { get; set; }
     public DateTime FechaCreacion { get; set; }
 }

@@ -7,7 +7,7 @@ namespace MicroservicioPacientes.Domain;
 public class Paciente
 {
     /// <summary>Identificador principal del paciente.</summary>
-    public int Id { get; set; }
+    public long Id { get; set; }
 
     /// <summary>Nombre del paciente.</summary>
     public string Nombre { get; set; } = string.Empty;

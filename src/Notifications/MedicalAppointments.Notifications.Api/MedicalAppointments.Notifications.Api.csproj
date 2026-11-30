@@ -5,9 +5,13 @@
     <ProjectReference Include="..\MedicalAppointments.Notifications.Domain\MedicalAppointments.Notifications.Domain.csproj" />
     <ProjectReference Include="..\MedicalAppointments.Notifications.Persistence\MedicalAppointments.Notifications.Persistence.csproj" />
     <ProjectReference Include="..\MedicalAppointments.Notifications.Worker\MedicalAppointments.Notifications.Worker.csproj" />
+    <ProjectReference Include="..\..\..\nuggets\Nuget.Security\Nuget.Security.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
   </ItemGroup>
 

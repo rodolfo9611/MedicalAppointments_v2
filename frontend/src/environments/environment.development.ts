@@ -5,6 +5,7 @@
 export const environment = {
   production: false,
   api: {
+    auth: 'http://localhost:5000/api',
     citas: 'http://localhost:5000/api',
     notificaciones: 'http://localhost:5100/api',
     pacientes: 'http://localhost:5015/api',

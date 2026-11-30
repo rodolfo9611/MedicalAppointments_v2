@@ -124,12 +124,13 @@ public class NotificationWorker : BackgroundService
                 continue;
             }
 
-            // Seleccionar canal y plantilla según regla de negocio
-            var canal = (cita.CitaID % 3) switch
+            // Seleccionar canal y plantilla según regla de negocio:
+            // WhatsApp 65%, Email 20%, SMS 15%.
+            var canal = (cita.CitaID % 20) switch
             {
-                0 => "WhatsApp",
-                1 => "SMS",
-                _ => "Email"
+                >= 0 and <= 12 => "WhatsApp",
+                >= 13 and <= 16 => "Email",
+                _ => "SMS"
             };
 
             var paciente = await ObtenerPacienteAsync(cita.PacienteID, stoppingToken);

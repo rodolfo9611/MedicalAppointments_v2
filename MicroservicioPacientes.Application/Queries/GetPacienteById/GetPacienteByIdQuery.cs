@@ -5,7 +5,7 @@ using MicroservicioPacientes.Application.Mappings;
 namespace MicroservicioPacientes.Application.Queries.GetPacienteById;
 
 /// <summary>Consulta un paciente por su identificador.</summary>
-public sealed record GetPacienteByIdQuery(int Id) : IRequest<GetPacienteDto?>;
+public sealed record GetPacienteByIdQuery(long Id) : IRequest<GetPacienteDto?>;
 
 /// <summary>Manejador de <see cref="GetPacienteByIdQuery"/>.</summary>
 public sealed class GetPacienteByIdQueryHandler : IRequestHandler<GetPacienteByIdQuery, GetPacienteDto?>

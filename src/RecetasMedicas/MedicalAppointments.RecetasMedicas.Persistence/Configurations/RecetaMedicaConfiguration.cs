@@ -1,6 +1,7 @@
 using MedicalAppointments.RecetasMedicas.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Nuget.Persistence;
 
 namespace MedicalAppointments.RecetasMedicas.Persistence.Configurations;
 
@@ -19,7 +20,7 @@ public class RecetaMedicaConfiguration : IEntityTypeConfiguration<RecetaMedica>
 
     public void Configure(EntityTypeBuilder<RecetaMedica> builder)
     {
-        builder.ToTable("RecetasMedicas");
+        builder.ToTable("RecetasMedicas", DatabaseSchemas.Recetas);
         builder.HasKey(r => r.RecetaMedicaID);
         builder.Property(r => r.RecetaMedicaID).ValueGeneratedOnAdd();
 
@@ -36,11 +37,15 @@ public class RecetaMedicaConfiguration : IEntityTypeConfiguration<RecetaMedica>
         builder.Property(r => r.Indicaciones).HasMaxLength(4000).IsRequired();
         builder.Property(r => r.Tratamiento).HasMaxLength(4000).IsRequired();
         builder.Property(r => r.Observaciones).HasMaxLength(2000);
-        builder.Property(r => r.FechaEmision).IsRequired();
-        builder.Property(r => r.EsAnulada).IsRequired();
+        builder.Property(r => r.FechaEmision).IsRequired().HasDefaultValueSql("SYSUTCDATETIME()");
+        builder.Property(r => r.EsAnulada).IsRequired().HasDefaultValue(false);
         builder.Property(r => r.FechaAnulacion);
         builder.Property(r => r.MotivoAnulacion).HasMaxLength(500);
-        builder.Property(r => r.RecetaAnteriorID);
+        builder.Property(r => r.NumeroVersion).IsRequired().HasDefaultValue(1);
+
+        builder.HasIndex(r => new { r.CitaID, r.NumeroVersion })
+               .IsUnique()
+               .HasDatabaseName("IX_RecetasMedicas_CitaID_NumeroVersion");
 
         if (_usaIndiceFiltradoSqlServer)
         {
@@ -57,8 +62,5 @@ public class RecetaMedicaConfiguration : IEntityTypeConfiguration<RecetaMedica>
 
         builder.HasIndex(r => new { r.PacienteID, r.FechaEmision })
                .HasDatabaseName("IX_RecetasMedicas_PacienteID_FechaEmision");
-
-        builder.HasIndex(r => r.RecetaAnteriorID)
-               .HasDatabaseName("IX_RecetasMedicas_RecetaAnteriorID");
     }
 }

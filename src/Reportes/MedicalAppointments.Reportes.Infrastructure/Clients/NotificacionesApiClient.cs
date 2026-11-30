@@ -75,7 +75,8 @@ public sealed class NotificacionesApiClient : ApiClientBase, INotificacionesApiC
             Enviadas = ReadInt(root, "enviadas"),
             Pendientes = ReadInt(root, "pendientes"),
             Fallidas = ReadInt(root, "fallidas"),
-            TasaEfectividadPorcentaje = ReadDouble(root, "tasaEfectividadPorcentaje")
+            TasaEfectividadPorcentaje = ReadDouble(root, "tasaEfectividadPorcentaje"),
+            DesgloseCanales = ReadCanales(root)
         };
     }
 
@@ -96,4 +97,28 @@ public sealed class NotificacionesApiClient : ApiClientBase, INotificacionesApiC
 
     private static double ReadDouble(JsonElement root, string name) =>
         TryGetPropertyIgnoreCase(root, name, out var value) && value.TryGetDouble(out var number) ? number : 0d;
+
+    private static List<NotificacionCanalDto> ReadCanales(JsonElement root)
+    {
+        var resultado = new List<NotificacionCanalDto>();
+
+        if (!TryGetPropertyIgnoreCase(root, "desgloseCanales", out var canales) ||
+            canales.ValueKind != JsonValueKind.Array)
+        {
+            return resultado;
+        }
+
+        foreach (var item in canales.EnumerateArray())
+        {
+            resultado.Add(new NotificacionCanalDto
+            {
+                Canal = TryGetPropertyIgnoreCase(item, "canal", out var canal) ? canal.GetString() ?? string.Empty : string.Empty,
+                Cantidad = TryGetPropertyIgnoreCase(item, "cantidad", out var cantidad) && cantidad.TryGetInt32(out var numero)
+                    ? numero
+                    : 0
+            });
+        }
+
+        return resultado;
+    }
 }

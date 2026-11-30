@@ -69,6 +69,13 @@ export interface Cita {
   observaciones?: string;
   usuarioCreacionID?: number;
   fechaCreacion?: string;
+
+  /** Flags del flujo clínico sobre los cinco estados oficiales. */
+  pacienteLlegado?: boolean;
+  fechaLlegada?: string | null;
+  enConsulta?: boolean;
+  fechaInicioConsulta?: string | null;
+  pacienteAusente?: boolean;
 }
 
 export interface RegistroAtencionDto {

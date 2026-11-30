@@ -9,13 +9,17 @@ using MedicalAppointments.Notifications.Application.Queries.GetNotificacionesPag
 using MedicalAppointments.Notifications.Domain.Entities;
 using MedicalAppointments.Notifications.Domain.Interfaces;
 using MedicalAppointments.Notifications.Persistence.Context;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Nuget.Security;
+using Serilog;
 
 namespace MedicalAppointments.Notifications.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = Policies.Medico)]
 public class NotificacionesController : ControllerBase
 {
     private readonly INotificacionRepository _notificacionRepository;
@@ -137,12 +141,21 @@ public class NotificacionesController : ControllerBase
     {
         var response = await _sender.Send(new CreateNotificacionCommand(notificacion));
         if (!response.Success || response.Data is null)
+        {
+            Log.Warning(
+                "No se creó notificación para cita {CitaId} TraceId {TraceId}",
+                notificacion.CitaID, TraceId());
             return BadRequest(response);
+        }
 
         if (string.Equals(response.Data.Estado, "Enviado", StringComparison.OrdinalIgnoreCase))
         {
             await _historialReporter.ReportarEnvioAsync(response.Data.ToEnviadaEvent());
         }
+
+        Log.Information(
+            "Notificación {NotificacionId} despachada por {Canal} Estado {Estado} TraceId {TraceId}",
+            response.Data.NotificacionID, response.Data.Canal, response.Data.Estado, TraceId());
 
         return CreatedAtAction(nameof(GetById), new { id = response.Data.NotificacionID }, response.Data);
     }
@@ -191,6 +204,24 @@ public class NotificacionesController : ControllerBase
         await _notificacionRepository.UpdateAsync(notif);
         await _historialReporter.ReportarEnvioAsync(notif.ToEnviadaEvent());
 
+        Log.Information(
+            "Usuario {Usuario} reintentó notificación {NotificacionId} por {Canal} TraceId {TraceId}",
+            UsuarioToken(), id, notif.Canal, TraceId());
+
         return Ok(notif);
+    }
+
+    private string UsuarioToken() =>
+        User.FindFirst("nombre")?.Value ?? User.FindFirst("sub")?.Value ?? "servicio-interno";
+
+    private string TraceId()
+    {
+        if (HttpContext.Request.Headers.TryGetValue("X-Trace-Id", out var valor))
+        {
+            var traza = valor.ToString();
+            if (!string.IsNullOrWhiteSpace(traza)) return traza;
+        }
+
+        return HttpContext.TraceIdentifier;
     }
 }

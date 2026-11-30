@@ -1,6 +1,7 @@
 using MedicalAppointments.RecetasMedicas.Domain.Entities;
 using MedicalAppointments.RecetasMedicas.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
+using Nuget.Persistence;
 
 namespace MedicalAppointments.RecetasMedicas.Persistence.Context;
 
@@ -16,6 +17,7 @@ public class RecetasDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasDefaultSchema(DatabaseSchemas.Recetas);
 
         var esSqlServer = string.Equals(
             Database.ProviderName,

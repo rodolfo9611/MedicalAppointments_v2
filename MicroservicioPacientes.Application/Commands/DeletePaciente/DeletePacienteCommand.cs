@@ -3,7 +3,7 @@ using MediatR;
 namespace MicroservicioPacientes.Application.Commands.DeletePaciente;
 
 /// <summary>Elimina un paciente existente.</summary>
-public sealed record DeletePacienteCommand(int Id) : IRequest<bool>;
+public sealed record DeletePacienteCommand(long Id) : IRequest<bool>;
 
 /// <summary>Manejador de <see cref="DeletePacienteCommand"/>.</summary>
 public sealed class DeletePacienteCommandHandler : IRequestHandler<DeletePacienteCommand, bool>

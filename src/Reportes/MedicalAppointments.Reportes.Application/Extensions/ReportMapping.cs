@@ -15,7 +15,10 @@ internal static class ReportMapping
         NombreCompleto = string.Join(" ", new[] { source.Nombre, source.Apellido }
             .Where(part => !string.IsNullOrWhiteSpace(part))),
         DocumentoIdentidad = source.DocumentoIdentidad,
-        FechaNacimiento = source.FechaNacimiento
+        FechaNacimiento = source.FechaNacimiento,
+        CodigoPaciente = source.CodigoPaciente ?? string.Empty,
+        CorreoElectronico = source.CorreoElectronico ?? string.Empty,
+        Telefono = source.Telefono ?? string.Empty
     };
 
     /// <summary>Convierte una cita leída por HTTP en un registro de reporte.</summary>

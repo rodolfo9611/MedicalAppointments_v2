@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using MediatR;
 using MedicalAppointments.RecetasMedicas.Api.Requests;
 using MedicalAppointments.RecetasMedicas.Application.Commands.AnularRecetaMedica;
@@ -11,8 +12,10 @@ using MedicalAppointments.RecetasMedicas.Application.Queries.GetRecetasAnuladas;
 using MedicalAppointments.RecetasMedicas.Application.Queries.GetRecetasPagedReport;
 using MedicalAppointments.RecetasMedicas.Application.Queries.GetRecetasVigentes;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Nuget.Persistence.Abstractions;
+using Nuget.Security;
 
 namespace MedicalAppointments.RecetasMedicas.Api.Controllers;
 
@@ -22,6 +25,7 @@ namespace MedicalAppointments.RecetasMedicas.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/RecetasMedicas")]
+[Authorize(Policy = Policies.Medico)]
 [Produces("application/json")]
 public sealed class RecetasMedicasController : ControllerBase
 {
@@ -49,6 +53,8 @@ public sealed class RecetasMedicasController : ControllerBase
             return BadRequest(new { Message = "pageNumber y pageSize deben ser mayores o iguales a 1." });
 
         var result = await _mediator.Send(new GetRecetasVigentesQuery(pageNumber, pageSize), cancellationToken);
+        result.Data = FiltrarPorDoctor(result.Data);
+        result.TotalRecords = result.Data.Count();
         return Ok(result);
     }
 
@@ -61,7 +67,8 @@ public sealed class RecetasMedicasController : ControllerBase
     public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken = default)
     {
         var receta = await _mediator.Send(new GetRecetaByIdQuery(id), cancellationToken);
-        return receta is null ? NotFound() : Ok(receta);
+        if (receta is null || !EsPropia(receta)) return NotFound();
+        return Ok(receta);
     }
 
     /// <summary>
@@ -76,7 +83,7 @@ public sealed class RecetasMedicasController : ControllerBase
     public async Task<IActionResult> GetActivaByCita(long citaId, CancellationToken cancellationToken = default)
     {
         var receta = await _mediator.Send(new GetRecetaActivaByCitaQuery(citaId), cancellationToken);
-        if (receta is null)
+        if (receta is null || !EsPropia(receta))
         {
             return NotFound(new
             {
@@ -100,7 +107,7 @@ public sealed class RecetasMedicasController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var historial = await _mediator.Send(new GetHistorialByPacienteQuery(pacienteId), cancellationToken);
-        return Ok(historial);
+        return Ok(FiltrarPorDoctor(historial));
     }
 
     /// <summary>Devuelve el listado de recetas anuladas lógicamente.</summary>
@@ -110,7 +117,7 @@ public sealed class RecetasMedicasController : ControllerBase
     public async Task<IActionResult> GetAnuladas(CancellationToken cancellationToken = default)
     {
         var anuladas = await _mediator.Send(new GetRecetasAnuladasQuery(), cancellationToken);
-        return Ok(anuladas);
+        return Ok(FiltrarPorDoctor(anuladas));
     }
 
     /// <summary>
@@ -130,27 +137,13 @@ public sealed class RecetasMedicasController : ControllerBase
             return BadRequest(new { Message = "pageNumber y pageSize deben ser mayores o iguales a 1." });
 
         var result = await _mediator.Send(query, cancellationToken);
+
+        // Los clientes de reportes consultan con pageSize=1 y leen TotalRecords.
+        // Sobrescribirlo con el tamaño de la página dejaba el KPI en 1.
+        var totalGeneral = result.TotalRecords;
+        result.Data = FiltrarPorDoctor(result.Data);
+        result.TotalRecords = EsAccesoTotal ? totalGeneral : result.Data.Count();
         return Ok(result);
-    }
-
-    /// <summary>
-    /// Devuelve la receta en HTML imprimible (@media print) con datos del paciente,
-    /// cita, médico, especialidad, diagnóstico, indicaciones, tratamiento,
-    /// observaciones y fecha de emisión.
-    /// </summary>
-    /// <param name="id">Identificador de la receta.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    [HttpGet("{id:long}/imprimible")]
-    [Produces("text/html")]
-    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetImprimible(long id, CancellationToken cancellationToken = default)
-    {
-        var html = await _mediator.Send(new GetRecetaImprimibleQuery(id), cancellationToken);
-        if (html is null)
-            return NotFound();
-
-        return Content(html, "text/html");
     }
 
     /// <summary>
@@ -177,5 +170,31 @@ public sealed class RecetasMedicasController : ControllerBase
             cancellationToken);
 
         return result.Success ? Ok(result) : StatusCode(result.StatusCode, result);
+    }
+
+    private int? ObtenerMedicoIDToken()
+    {
+        var claim = User.FindFirst("medicoId")?.Value;
+        return int.TryParse(claim, out var id) && id > 0 ? id : null;
+    }
+
+    // Admin es superusuario (ve todas las recetas); Servicio representa a Reportes.
+    private bool EsAccesoTotal =>
+        User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Servicio);
+
+    private bool EsPropia(RecetaMedicaDto receta)
+    {
+        if (EsAccesoTotal) return true;
+        var medicoId = ObtenerMedicoIDToken();
+        return medicoId.HasValue && receta.MedicoID == medicoId.Value;
+    }
+
+    private IReadOnlyList<RecetaMedicaDto> FiltrarPorDoctor(IEnumerable<RecetaMedicaDto> recetas)
+    {
+        if (EsAccesoTotal) return recetas.ToList();
+        var medicoId = ObtenerMedicoIDToken();
+        return medicoId.HasValue
+            ? recetas.Where(r => r.MedicoID == medicoId.Value).ToList()
+            : new List<RecetaMedicaDto>();
     }
 }

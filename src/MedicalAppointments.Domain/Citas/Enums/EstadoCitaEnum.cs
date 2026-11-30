@@ -4,7 +4,7 @@ namespace MedicalAppointments.Domain.Citas.Enums;
 
 /// <summary>
 /// Estados oficiales del proceso clínico de una cita. El valor numérico coincide
-/// con el identificador canónico del catálogo Estados_Cita.
+/// con el identificador canónico del catálogo catalogos.EstadosCita.
 /// </summary>
 public enum EstadoCitaEnum
 {

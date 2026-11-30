@@ -1,4 +1,5 @@
 using MediatR;
+using MedicalAppointments.Core.Citas.Common;
 using MedicalAppointments.Domain.Citas.Enums;
 using MedicalAppointments.Domain.Citas.Integration;
 using MedicalAppointments.Domain.Citas.Interfaces;
@@ -27,12 +28,17 @@ public class CreateCitasCommandHandler : IRequestHandler<CreateCitasCommand, int
             if (cita.PacienteID <= 0 || cita.MedicoID <= 0)
                 throw new ArgumentException("Todas las citas deben tener PacienteID y MedicoID válidos.");
 
-            cita.EstadoCitaID = (int)EstadoCitaEnum.Agendada;
+            HorarioCita.AsegurarValido(cita.FechaHoraInicio, cita.FechaHoraFin);
+            cita.FechaHoraFin = HorarioCita.ObtenerFin(cita.FechaHoraInicio, cita.FechaHoraFin);
+            cita.EstadoCitaID = (int)EstadoCitaEnum.Citada;
             if (cita.FechaCreacion == default)
                 cita.FechaCreacion = fechaCreacion;
         }
 
-        await _citaRepository.AddRangeAsync(request.Citas, cancellationToken);
+        foreach (var cita in request.Citas)
+        {
+            await _citaRepository.CrearCitaConDisponibilidadAsync(cita, cancellationToken);
+        }
 
         foreach (var cita in request.Citas)
         {

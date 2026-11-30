@@ -19,4 +19,14 @@ public sealed class NotificacionStatsDto
 
     /// <summary>Tasa de efectividad informada por el servicio de notificaciones.</summary>
     public double TasaEfectividadPorcentaje { get; set; }
+
+    /// <summary>Cantidad de notificaciones por canal publicada por el servicio.</summary>
+    public List<NotificacionCanalDto> DesgloseCanales { get; set; } = new();
+}
+
+/// <summary>Par del canal y su cantidad, tal como lo publica Notificaciones.</summary>
+public sealed class NotificacionCanalDto
+{
+    public string Canal { get; set; } = string.Empty;
+    public int Cantidad { get; set; }
 }

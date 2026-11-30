@@ -1,4 +1,5 @@
 using MediatR;
+using MedicalAppointments.Core.Citas.Common;
 using MedicalAppointments.Core.Citas.DTOs;
 using MedicalAppointments.Domain.Citas.Enums;
 using MedicalAppointments.Domain.Citas.Integration;
@@ -140,7 +141,12 @@ public class UpdateCitaCommandHandler : IRequestHandler<UpdateCitaCommand, GetCi
         if (!string.IsNullOrWhiteSpace(datos.Observaciones))
             cita.Observaciones = datos.Observaciones;
 
-        await _citaRepository.UpdateAsync(cita);
+        if (cita.FechaHoraInicio != fechaAnterior)
+            HorarioCita.AsegurarValido(cita.FechaHoraInicio, cita.FechaHoraFin);
+        else
+            cita.FechaHoraFin = HorarioCita.ObtenerFin(cita.FechaHoraInicio, cita.FechaHoraFin);
+
+        await _citaRepository.ActualizarCitaConDisponibilidadAsync(cita, cancellationToken);
 
         if (estadoActual != estadoDestino)
         {

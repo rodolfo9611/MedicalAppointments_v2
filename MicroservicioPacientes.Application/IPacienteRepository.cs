@@ -7,11 +7,11 @@ namespace MicroservicioPacientes.Application;
 /// Repositorio de pacientes. Extiende el repositorio genérico compartido con
 /// operaciones específicas del historial clínico, sin crear repositorios nuevos.
 /// </summary>
-public interface IPacienteRepository : IRepository<Paciente, int>
+public interface IPacienteRepository : IRepository<Paciente, long>
 {
     /// <summary>Obtiene una página de eventos del historial de un paciente.</summary>
     Task<PagedResult<HistorialMedico>> GetHistorialPagedAsync(
-        int pacienteId,
+        long pacienteId,
         string? tipoEvento,
         DateTime? fechaDesde,
         DateTime? fechaHasta,

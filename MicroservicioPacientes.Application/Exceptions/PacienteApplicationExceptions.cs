@@ -19,11 +19,11 @@ public sealed class DuplicateCodigoPacienteException : Exception
 /// </summary>
 public sealed class PacienteNotFoundException : Exception
 {
-    public PacienteNotFoundException(int pacienteId)
+    public PacienteNotFoundException(long pacienteId)
         : base($"No se encontró el paciente con identificador {pacienteId}.")
     {
         PacienteId = pacienteId;
     }
 
-    public int PacienteId { get; }
+    public long PacienteId { get; }
 }

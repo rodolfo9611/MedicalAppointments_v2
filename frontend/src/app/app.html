@@ -1,65 +1,87 @@
+<ng-container *ngIf="sesionIniciada; else pantallaLogin">
+
 <!-- ===== NUEVA EXPERIENCIA CLÍNICA ===== -->
 <div class="clinical-app" *ngIf="!devMode">
-  <div class="sidebar-backdrop" *ngIf="sidebarAbierta" (click)="toggleSidebar()" aria-hidden="true"></div>
-  <aside class="clinical-sidebar" [class.open]="sidebarAbierta">
+  <div class="sidebar-backdrop" *ngIf="sidebarAbierta && !esRecepcionPura" (click)="toggleSidebar()" aria-hidden="true"></div>
+  <aside class="clinical-sidebar glass-sidebar" *ngIf="!esRecepcionPura" [class.open]="sidebarAbierta">
     <div class="sidebar-brand">
       <div class="brand-mark">✚</div>
       <div class="brand-copy">
-        <strong>MediCare Hub</strong>
+        <strong>MediCore</strong>
         <span>Centro Clínico</span>
       </div>
       <button class="sidebar-close" (click)="toggleSidebar()" aria-label="Cerrar menú">×</button>
     </div>
 
+    <div class="sidebar-perfil">
+      <span class="perfil-avatar">{{ avatarPerfil }}</span>
+      <span class="perfil-copy">
+        <strong>{{ nombreUsuario }}</strong>
+        <small>{{ etiquetaPerfil }}</small>
+      </span>
+    </div>
+
     <div class="sidebar-section-title">Operación clínica</div>
 
-    <button class="nav-item" [class.active]="vistaClinica === 'dashboard'" (click)="activarVista('dashboard')">
+    <button class="nav-item" *ngIf="esDoctorPuro" [class.active]="vistaClinica === 'mis-metricas'" (click)="activarVista('mis-metricas')">
+      <span class="nav-icon">◫</span><span class="nav-label">Mis métricas</span>
+    </button>
+    <button class="nav-item" *ngIf="esAdmin" [class.active]="vistaClinica === 'dashboard'" (click)="activarVista('dashboard')">
       <span class="nav-icon">◫</span><span class="nav-label">Dashboard</span>
     </button>
-    <button class="nav-item nav-create" (click)="abrirNuevaCita()">
-      <span class="nav-icon">＋</span><span class="nav-label">Nueva cita</span>
-    </button>
-    <button class="nav-item" [class.active]="vistaClinica === 'agenda'" (click)="activarVista('agenda')">
-      <span class="nav-icon">▦</span><span class="nav-label">Agenda Médica</span>
+    <button class="nav-item" *ngIf="esGestionCitas" [class.active]="vistaClinica === 'agenda'" (click)="activarVista('agenda')">
+      <span class="nav-icon">▦</span><span class="nav-label">{{ esDoctorPuro ? 'Mi Calendario' : 'Calendario General' }}</span>
       <span class="nav-badge">{{ numeroBadgeCitas }}</span>
     </button>
-    <button class="nav-item" [class.active]="vistaClinica === 'pacientes'" (click)="activarVista('pacientes')">
+    <button class="nav-item" *ngIf="esMedico" [class.active]="vistaClinica === 'pacientes'" (click)="activarVista('pacientes')">
       <span class="nav-icon">◎</span><span class="nav-label">Pacientes</span>
       <span class="nav-badge">{{ numeroBadgePacientes }}</span>
     </button>
-    <button class="nav-item" [class.active]="vistaClinica === 'historial'" (click)="activarVista('historial')">
+    <button class="nav-item" *ngIf="esMedico" [class.active]="vistaClinica === 'historial'" (click)="activarVista('historial')">
       <span class="nav-icon">◷</span><span class="nav-label">Historial Clínico</span>
     </button>
-    <button class="nav-item" [class.active]="vistaClinica === 'recetas'" (click)="activarVista('recetas')">
+    <button class="nav-item" *ngIf="esMedico" [class.active]="vistaClinica === 'recetas'" (click)="activarVista('recetas')">
       <span class="nav-icon">℞</span><span class="nav-label">Recetas</span>
     </button>
-    <button class="nav-item" [class.active]="vistaClinica === 'notificaciones'" (click)="activarVista('notificaciones')">
+    <button class="nav-item" *ngIf="esMedico" [class.active]="vistaClinica === 'notificaciones'" (click)="activarVista('notificaciones')">
       <span class="nav-icon">✉</span><span class="nav-label">Notificaciones</span>
     </button>
-    <button class="nav-item" [class.active]="vistaClinica === 'reportes'" (click)="activarVista('reportes')">
+    <button class="nav-item" *ngIf="esAdmin" [class.active]="vistaClinica === 'reportes'" (click)="activarVista('reportes')">
       <span class="nav-icon">▥</span><span class="nav-label">Reportes</span>
     </button>
 
     <div class="sidebar-footer">
-      <button class="dev-link" (click)="toggleDevMode(true)">⚙ Modo desarrollador / API Console</button>
+      <button class="dev-link" *ngIf="esAdmin" (click)="toggleDevMode(true)">⚙ Modo desarrollador / API Console</button>
     </div>
   </aside>
 
   <div class="clinical-main">
-    <header class="clinical-topbar">
+    <header class="clinical-topbar glass-card">
       <div class="topbar-left">
-        <button class="back-button back-clinical" (click)="retroceder()" [disabled]="!puedeRetroceder && vistaClinica === 'dashboard'" [title]="etiquetaRetroceso" aria-label="Retroceder">
-          <span class="back-label">Volver</span>
-        </button>
-        <button class="icon-button" (click)="toggleSidebar()" [attr.aria-expanded]="sidebarAbierta" aria-label="Abrir menú">☰</button>
-        <div class="topbar-title">
-          <small>Espacio de trabajo</small>
-          <strong>{{ tituloVista }}</strong>
+        <button class="icon-button" *ngIf="!esRecepcionPura" (click)="toggleSidebar()" [attr.aria-expanded]="sidebarAbierta" aria-label="Abrir menú">☰</button>
+
+        <!-- Header estándar para todos los perfiles: marca MediCore en la barra superior. -->
+        <div class="topbar-brand">
+          <div class="brand-mark">✚</div>
+          <div class="brand-copy">
+            <strong>MediCore</strong>
+            <span>Centro Clínico</span>
+          </div>
         </div>
       </div>
       <div class="topbar-actions">
         <span class="date-chip">{{ fechaHoyTexto }}</span>
-        <div class="avatar">MC</div>
+
+        <!-- Tarjeta de perfil única para Admin, Doctor y Recepción. -->
+        <div class="topbar-perfil">
+          <span class="perfil-avatar">{{ avatarPerfil }}</span>
+          <span class="perfil-copy">
+            <strong>{{ nombreUsuario }}</strong>
+            <small>{{ etiquetaPerfil }}</small>
+          </span>
+        </div>
+
+        <button class="back-button" (click)="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión">↪ Cerrar sesión</button>
       </div>
     </header>
 
@@ -70,8 +92,8 @@
         <button class="global-success-close" (click)="cerrarAvisoPrincipal()" aria-label="Cerrar aviso">×</button>
       </div>
 
-      <section *ngIf="vistaClinica === 'dashboard'">
-        <div class="dashboard-hero">
+      <section *ngIf="vistaClinica === 'dashboard'" class="dashboard-page">
+        <div class="dashboard-hero clinical-card">
           <div>
             <div class="hero-eyebrow">Centro de operaciones</div>
             <h1>{{ saludo }}, Equipo Clínico</h1>
@@ -79,7 +101,7 @@
           </div>
           <div class="hero-actions">
             <button class="btn-clinical ghost" (click)="activarVista('agenda'); seleccionarModoAgenda('calendario')">Ver calendario</button>
-            <button class="btn-clinical primary" (click)="abrirNuevaCita()">＋ Crear cita</button>
+            <button class="btn-clinical primary" *ngIf="esRecepcionista" (click)="abrirNuevaCita()">＋ Crear cita</button>
           </div>
         </div>
 
@@ -87,7 +109,7 @@
 
         <div class="kpi-grid" [class.skeleton]="cargandoDashboard">
           <ng-container *ngIf="!cargandoDashboard; else cargandoKpis">
-            <button type="button" class="kpi-card kpi-clickable" *ngFor="let kpi of kpis" [ngClass]="'tono-' + kpi.tono" (click)="abrirKpi(kpi)" [title]="'Ver: ' + kpi.etiqueta">
+            <button type="button" class="kpi-card kpi-clickable glass-card" *ngFor="let kpi of kpis" [ngClass]="'tono-' + kpi.tono" (click)="abrirKpi(kpi)" [title]="'Ver: ' + kpi.etiqueta">
               <span class="kpi-icon">{{ kpi.icono }}</span>
               <span class="kpi-label">{{ kpi.etiqueta }}</span>
               <span class="kpi-value">{{ kpi.valor }}</span>
@@ -96,7 +118,7 @@
             </button>
           </ng-container>
           <ng-template #cargandoKpis>
-            <div class="kpi-card skeleton" *ngFor="let item of [1,2,3,4,5,6,7,8,9,10]"></div>
+            <div class="kpi-card skeleton glass-card" *ngFor="let item of [1,2,3,4,5,6,7,8,9,10]"></div>
           </ng-template>
         </div>
 
@@ -156,12 +178,13 @@
             </div>
           </article>
 
-          <article class="panel narrow">
+          <article class="panel activity-panel">
             <div class="panel-header">
               <div>
                 <h3 class="panel-title">Actividad reciente</h3>
-                <p class="panel-subtitle">Citas, recetas y notificaciones</p>
+                <p class="panel-subtitle">Últimos movimientos clínicos</p>
               </div>
+              <span class="panel-badge">{{ actividadReciente.length }} registros</span>
             </div>
             <div class="panel-body">
               <div class="activity-list" *ngIf="actividadReciente.length; else sinActividad">
@@ -180,16 +203,20 @@
             </div>
           </article>
 
-          <article class="panel wide">
+          <article class="panel chart-panel">
             <div class="panel-header">
               <div>
-                <h3 class="panel-title">Tendencia semanal</h3>
-                <p class="panel-subtitle">Citas y recetas de los últimos 7 días</p>
+                <h3 class="panel-title">{{ tituloTendencia }}</h3>
+                <p class="panel-subtitle">{{ subtituloTendencia }}</p>
+              </div>
+              <div class="period-toggle" role="group" aria-label="Periodo de la tendencia">
+                <button type="button" [class.active]="periodoTendencia === 'semana'" (click)="cambiarPeriodoTendencia('semana')">Semana</button>
+                <button type="button" [class.active]="periodoTendencia === 'mes'" (click)="cambiarPeriodoTendencia('mes')">Mes</button>
               </div>
             </div>
             <div class="panel-body">
-              <div class="chart">
-                <div class="chart-column" *ngFor="let punto of tendenciaSemanal">
+              <div class="chart" *ngIf="tendenciaActiva.length; else sinTendencia">
+                <div class="chart-column" *ngFor="let punto of tendenciaActiva">
                   <div class="chart-bar-stack">
                     <div class="chart-bar-total" [style.height.%]="punto.altura">
                       <div class="bar-segment recetas" [style.height.%]="punto.total ? (punto.recetas / punto.total) * 100 : 0"></div>
@@ -199,36 +226,143 @@
                   <span class="chart-label">{{ punto.etiqueta }}</span>
                 </div>
               </div>
+              <ng-template #sinTendencia>
+                <div class="empty-state">No hay datos para el periodo seleccionado.</div>
+              </ng-template>
               <div class="chart-legend">
                 <span><i style="background:#2563eb"></i> Citas</span>
                 <span><i style="background:#16a34a"></i> Recetas</span>
               </div>
             </div>
           </article>
+        </div>
+      </section>
 
-          <article class="panel wide">
+      <!-- ========================= MIS MÉTRICAS ========================= -->
+      <section *ngIf="vistaClinica === 'mis-metricas'" class="dashboard-page mis-metricas-page">
+        <div class="dashboard-hero glass-card">
+          <div>
+            <div class="hero-eyebrow">Desempeño individual</div>
+            <h1>Mis métricas</h1>
+            <p>Solo tu actividad clínica. Sin datos globales ni de otros profesionales.</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn-clinical ghost" (click)="activarVista('agenda'); seleccionarModoAgenda('calendario')">Ver mi agenda</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <button type="button" class="kpi-card kpi-clickable glass-card tono-blue" (click)="activarVista('agenda')" title="Ver mi agenda">
+            <span class="kpi-icon" aria-hidden="true">
+              <svg class="kpi-svg" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h3M8 17h6"/></svg>
+            </span>
+            <span class="kpi-label">Mis citas</span>
+            <span class="kpi-value">{{ misCitas.length }}</span>
+            <span class="kpi-detail">{{ misCitasHoy }} hoy</span>
+            <span class="kpi-go" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="kpi-card kpi-clickable glass-card tono-green" (click)="activarVista('pacientes')" title="Ver mis pacientes">
+            <span class="kpi-icon" aria-hidden="true">
+              <svg class="kpi-svg" viewBox="0 0 24 24"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.2"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.6-3.4M15.5 5.2a3.2 3.2 0 0 1 0 5.6"/></svg>
+            </span>
+            <span class="kpi-label">Pacientes atendidos</span>
+            <span class="kpi-value">{{ misPacientesAtendidos }}</span>
+            <span class="kpi-detail">Con registro clínico</span>
+            <span class="kpi-go" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="kpi-card kpi-clickable glass-card tono-violet" (click)="activarVista('recetas')" title="Ver mis recetas">
+            <span class="kpi-icon" aria-hidden="true">
+              <svg class="kpi-svg" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h4"/><path d="M10 12h5M10 16h5"/></svg>
+            </span>
+            <span class="kpi-label">Recetas emitidas</span>
+            <span class="kpi-value">{{ misRecetas.length }}</span>
+            <span class="kpi-detail">{{ misRecetasVigentes }} vigentes</span>
+            <span class="kpi-go" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="kpi-card kpi-clickable glass-card tono-amber" (click)="activarVista('agenda'); seleccionarModoAgenda('kanban')" title="Ver mis citas concluidas">
+            <span class="kpi-icon" aria-hidden="true">
+              <svg class="kpi-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.2 2.2 4.8-5"/></svg>
+            </span>
+            <span class="kpi-label">Tasa de conclusión</span>
+            <span class="kpi-value">{{ tasaConclusionPersonal }}%</span>
+            <span class="kpi-detail">{{ misCitasConcluidas }} concluidas</span>
+            <span class="kpi-go" aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="panel">
             <div class="panel-header">
               <div>
-                <h3 class="panel-title">Tendencia mensual</h3>
-                <p class="panel-subtitle">Comparativo de los últimos 6 meses</p>
+                <h3 class="panel-title">Distribución de mis citas</h3>
+                <p class="panel-subtitle">Solo mi agenda clínica</p>
+              </div>
+              <span class="panel-badge">{{ misCitas.length }} citas</span>
+            </div>
+            <div class="panel-body">
+              <div class="bar-list" *ngIf="misCitas.length; else sinMisCitas">
+                <div class="bar-row" *ngFor="let estado of misCitasPorEstado">
+                  <div class="bar-meta">
+                    <span>{{ estado.nombre }}</span>
+                    <span>{{ estado.cantidad }} · {{ estado.porcentaje }}%</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" [style.width.%]="estado.porcentaje" [style.background]="estado.color"></div></div>
+                </div>
+              </div>
+              <ng-template #sinMisCitas>
+                <div class="empty-state">Aún no tienes citas asignadas.</div>
+              </ng-template>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">Mis próximas citas</h3>
+                <p class="panel-subtitle">Atenciones pendientes de mi consulta</p>
               </div>
             </div>
             <div class="panel-body">
-              <div class="chart">
-                <div class="chart-column" *ngFor="let punto of tendenciaMensual">
-                  <div class="chart-bar-stack">
-                    <div class="chart-bar-total" [style.height.%]="punto.altura">
-                      <div class="bar-segment recetas" [style.height.%]="punto.total ? (punto.recetas / punto.total) * 100 : 0"></div>
-                      <div class="bar-segment citas" [style.height.%]="punto.total ? (punto.citas / punto.total) * 100 : 0"></div>
-                    </div>
+              <div class="mini-list" *ngIf="misProximasCitas.length; else sinMisProximas">
+                <div class="mini-item tono-blue" *ngFor="let cita of misProximasCitas">
+                  <div class="mini-icon" aria-hidden="true">
+                    <svg class="kpi-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                   </div>
-                  <span class="chart-label">{{ punto.etiqueta }}</span>
+                  <div class="mini-copy">
+                    <strong>#{{ cita.citaID }} · {{ cita.paciente }}</strong>
+                    <span>{{ cita.fecha }} · {{ cita.hora }} · {{ cita.estado }}</span>
+                  </div>
                 </div>
               </div>
-              <div class="chart-legend">
-                <span><i style="background:#2563eb"></i> Citas</span>
-                <span><i style="background:#16a34a"></i> Recetas</span>
+              <ng-template #sinMisProximas>
+                <div class="empty-state">No tienes citas pendientes.</div>
+              </ng-template>
+            </div>
+          </article>
+
+          <article class="panel narrow">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">Mis recetas recientes</h3>
+                <p class="panel-subtitle">Emitidas por mí, vigentes</p>
               </div>
+              <span class="panel-badge">{{ misRecetasVigentes }} vigentes</span>
+            </div>
+            <div class="panel-body">
+              <div class="mini-list" *ngIf="misRecetasRecientes.length; else sinMisRecetas">
+                <div class="mini-item tono-violet" *ngFor="let receta of misRecetasRecientes">
+                  <div class="mini-icon" aria-hidden="true">
+                    <svg class="kpi-svg" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h4"/><path d="M10 12h5M10 16h5"/></svg>
+                  </div>
+                  <div class="mini-copy">
+                    <strong>#{{ receta.id }} · {{ receta.paciente }}</strong>
+                    <span>{{ receta.diagnostico }} · {{ receta.fecha }}</span>
+                  </div>
+                </div>
+              </div>
+              <ng-template #sinMisRecetas>
+                <div class="empty-state">Aún no has emitido recetas.</div>
+              </ng-template>
             </div>
           </article>
         </div>
@@ -243,10 +377,10 @@
             <p>Calendario, distribución horaria y flujo clínico en un solo lugar</p>
           </div>
           <div class="hero-actions">
-            <button class="btn-clinical back-clinical" (click)="retroceder()" [title]="etiquetaRetroceso">
+            <button class="btn-clinical back-clinical" *ngIf="mostrarBotonVolver" (click)="retroceder()" [title]="etiquetaRetroceso">
               <span>{{ etiquetaRetroceso }}</span>
             </button>
-            <button class="btn-clinical primary" (click)="abrirNuevaCita()">＋ Crear cita</button>
+            <button class="btn-clinical primary" *ngIf="esRecepcionista" (click)="abrirNuevaCita()">＋ Crear cita</button>
             <button class="btn-clinical" [class.primary]="modoAgenda === 'calendario'" [class.ghost]="modoAgenda !== 'calendario'" (click)="seleccionarModoAgenda('calendario')">Mes</button>
             <button class="btn-clinical" [class.primary]="modoAgenda === 'semana'" [class.ghost]="modoAgenda !== 'semana'" (click)="seleccionarModoAgenda('semana')">Semana</button>
             <button class="btn-clinical" [class.primary]="modoAgenda === 'kanban'" [class.ghost]="modoAgenda !== 'kanban'" (click)="seleccionarModoAgenda('kanban')">Kanban</button>
@@ -265,8 +399,18 @@
           <span class="agenda-count">{{ citasAgendaFiltradas.length }} citas</span>
         </div>
 
+        <!-- Leyenda visual: mapea los cinco estados oficiales y los flags del flujo. -->
+        <div class="estado-leyenda" aria-label="Leyenda de estados de la agenda">
+          <span class="estado-badge estado-badge--citado">CITADO</span>
+          <span class="estado-badge estado-badge--en-sala">EN SALA</span>
+          <span class="estado-badge estado-badge--en-consulta">EN CONSULTA</span>
+          <span class="estado-badge estado-badge--terminada">TERMINADA</span>
+          <span class="estado-badge estado-badge--espera-resultados">EN ESPERA DE RESULTADOS</span>
+          <span class="estado-badge estado-badge--ausentado">AUSENTADO</span>
+        </div>
+
         <!-- Calendario mensual -->
-        <div *ngIf="modoAgenda === 'calendario'" class="panel agenda-panel">
+        <div *ngIf="modoAgenda === 'calendario'" class="panel agenda-panel glass-card">
           <div class="panel-header">
             <div>
               <h3 class="panel-title">{{ mesCalendarioTexto }}</h3>
@@ -280,13 +424,19 @@
           </div>
           <div class="panel-body calendar-body">
             <div class="weekday-row">
-              <span *ngFor="let dia of ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']">{{ dia }}</span>
+              <span *ngFor="let dia of ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']; let i = index" [class.fin-de-semana]="i >= 5">{{ dia }}</span>
             </div>
             <div class="calendar-grid">
-              <div class="calendar-day" *ngFor="let dia of diasCalendario" [class.otro-mes]="dia.mesDistinto" [class.hoy]="dia.hoy">
+              <div class="calendar-day" *ngFor="let dia of diasCalendario" [class.otro-mes]="dia.mesDistinto" [class.fin-de-semana]="dia.finDeSemana" [class.hoy]="dia.hoy">
                 <div class="calendar-day-number">{{ dia.numero }}</div>
                 <div class="calendar-appointments">
-                  <button class="calendar-appointment" *ngFor="let cita of dia.citas.slice(0, 3)" (click)="abrirCita(cita)" [ngClass]="'tono-' + tonosEstados[estadoDe(cita)]">
+                  <button class="calendar-appointment" *ngFor="let cita of dia.citas.slice(0, 3)" (click)="abrirCita(cita)" [ngClass]="'tono-' + tonosEstados[estadoDe(cita)]"
+                    [class.estado-badge--citado]="estadoDe(cita) === 'Citada' && !cita.pacienteLlegado && !cita.enConsulta && !cita.pacienteAusente"
+                    [class.estado-badge--en-sala]="cita.pacienteLlegado === true && cita.enConsulta !== true && !cita.pacienteAusente"
+                    [class.estado-badge--en-consulta]="cita.enConsulta === true && !cita.pacienteAusente"
+                    [class.estado-badge--terminada]="estadoDe(cita) === 'Concluida' && !cita.pacienteAusente"
+                    [class.estado-badge--espera-resultados]="estadoDe(cita) === 'PendienteResultados' && !cita.pacienteAusente"
+                    [class.estado-badge--ausentado]="cita.pacienteAusente === true">
                     <span>{{ formatearHora(cita.fechaHoraInicio) }}</span>
                     <strong>{{ nombrePaciente(cita.pacienteID) }}</strong>
                   </button>
@@ -298,7 +448,7 @@
         </div>
 
         <!-- Calendario semanal -->
-        <div *ngIf="modoAgenda === 'semana'" class="panel agenda-panel">
+        <div *ngIf="modoAgenda === 'semana'" class="panel agenda-panel glass-card">
           <div class="panel-header">
             <div>
               <h3 class="panel-title">Próximos 7 días</h3>
@@ -308,15 +458,21 @@
           <div class="panel-body week-body">
             <div class="week-grid">
               <div class="week-corner"></div>
-              <div class="week-day" *ngFor="let dia of diasSemana" [class.hoy]="dia.hoy">
+              <div class="week-day" *ngFor="let dia of diasSemana" [class.fin-de-semana]="dia.finDeSemana" [class.hoy]="dia.hoy">
                 <small>{{ dia.etiqueta }}</small>
                 <strong>{{ dia.numero }}</strong>
               </div>
 
-              <ng-container *ngFor="let hora of horasAgenda">
-                <div class="week-hour">{{ hora }}:00</div>
-                <div class="week-cell" *ngFor="let dia of diasSemana" [class.hoy]="dia.hoy">
-                  <button class="week-appointment" *ngFor="let cita of citasEnHora(dia.fecha, hora)" (click)="abrirCita(cita)" [ngClass]="'tono-' + tonosEstados[estadoDe(cita)]">
+              <ng-container *ngFor="let hora of horasAgenda; let fila = index">
+                <div class="week-hour" [class.par]="fila % 2 === 0">{{ hora }}:00</div>
+                <div class="week-cell" *ngFor="let dia of diasSemana" [class.par]="fila % 2 === 0" [class.fin-de-semana]="dia.finDeSemana" [class.hoy]="dia.hoy">
+                  <button class="week-appointment" *ngFor="let cita of citasEnHora(dia.fecha, hora)" (click)="abrirCita(cita)" [ngClass]="'tono-' + tonosEstados[estadoDe(cita)]"
+                      [class.estado-badge--citado]="estadoDe(cita) === 'Citada' && !cita.pacienteLlegado && !cita.enConsulta && !cita.pacienteAusente"
+                      [class.estado-badge--en-sala]="cita.pacienteLlegado === true && cita.enConsulta !== true && !cita.pacienteAusente"
+                      [class.estado-badge--en-consulta]="cita.enConsulta === true && !cita.pacienteAusente"
+                      [class.estado-badge--terminada]="estadoDe(cita) === 'Concluida' && !cita.pacienteAusente"
+                      [class.estado-badge--espera-resultados]="estadoDe(cita) === 'PendienteResultados' && !cita.pacienteAusente"
+                      [class.estado-badge--ausentado]="cita.pacienteAusente === true">
                     <strong>{{ nombrePaciente(cita.pacienteID) }}</strong>
                     <span>{{ medicoVisible(cita) }}</span>
                     <em>{{ etiquetaEstado(estadoDe(cita)) }}</em>
@@ -759,6 +915,41 @@
           </button>
         </div>
 
+        <article class="panel report-pacientes-panel">
+          <div class="panel-header">
+            <div>
+              <h3 class="panel-title">Pacientes en contexto</h3>
+              <p class="panel-subtitle">Actividad real de los pacientes ya registrados</p>
+            </div>
+            <span class="panel-badge">{{ pacientesDashboard.length }} pacientes</span>
+          </div>
+          <div class="panel-body">
+            <div class="paciente-resumen-grid" *ngIf="reportePacientesResumen.length; else sinPacientesReporte">
+              <div class="paciente-resumen-card" *ngFor="let resumen of reportePacientesResumen">
+                <div class="paciente-resumen-top">
+                  <span class="paciente-avatar" [style.background]="resumen.color">{{ resumen.inicial }}</span>
+                  <span class="paciente-resumen-copy">
+                    <strong>{{ resumen.nombre }}</strong>
+                    <small>{{ resumen.codigo || ('Paciente #' + resumen.id) }}</small>
+                  </span>
+                  <span class="paciente-total" [title]="'Total de registros: ' + resumen.total">{{ resumen.total }}</span>
+                </div>
+                <div class="paciente-mini-stats">
+                  <span title="Citas">▦ {{ resumen.citas }}</span>
+                  <span title="Recetas">℞ {{ resumen.recetas }}</span>
+                  <span title="Notificaciones">✉ {{ resumen.notificaciones }}</span>
+                </div>
+                <div class="paciente-mini-bar">
+                  <i [style.width.%]="resumen.porcentaje" [style.background]="resumen.color"></i>
+                </div>
+              </div>
+            </div>
+            <ng-template #sinPacientesReporte>
+              <div class="empty-state">No hay pacientes registrados para mostrar.</div>
+            </ng-template>
+          </div>
+        </article>
+
         <article class="panel report-filters">
           <div class="panel-body">
             <div class="report-filter-grid">
@@ -799,7 +990,7 @@
         <div *ngIf="mensajeReportes" class="info-banner">{{ mensajeReportes }}</div>
 
         <div class="kpi-grid report-kpis" *ngIf="!reportesCargando">
-          <article class="kpi-card" *ngFor="let kpi of reporteKpis" [ngClass]="'tono-' + kpi.tono">
+          <article class="kpi-card glass-card" *ngFor="let kpi of reporteKpis" [ngClass]="'tono-' + kpi.tono">
             <div class="kpi-icon">{{ kpi.icono }}</div>
             <div class="kpi-label">{{ kpi.etiqueta }}</div>
             <div class="kpi-value">{{ kpi.valor }}</div>
@@ -835,7 +1026,7 @@
             </div>
           </article>
 
-          <article class="panel report-table-panel">
+          <article class="panel report-table-panel clinical-card">
             <div class="panel-header">
               <div>
                 <h3 class="panel-title">Registros del reporte</h3>
@@ -843,7 +1034,7 @@
               </div>
             </div>
             <div class="panel-body report-table-wrap">
-              <table class="report-table" *ngIf="reporteFilas.length; else sinDetalle">
+              <table class="report-table tabla-clinica" *ngIf="reporteFilas.length; else sinDetalle">
                 <thead>
                   <tr><th *ngFor="let columna of columnasReporte">{{ columna.etiqueta }}</th></tr>
                 </thead>
@@ -863,7 +1054,7 @@
 
 <!-- ======================= DRAWER DE DETALLE CITA ======================= -->
 <div class="drawer-backdrop" *ngIf="drawerCitaAbierta" (click)="cerrarDrawer()"></div>
-<aside class="cita-drawer" *ngIf="drawerCitaAbierta">
+<aside class="cita-drawer modal-blanco" *ngIf="drawerCitaAbierta">
   <ng-container *ngIf="citaDrawer as cita">
     <div class="drawer-header">
       <div>
@@ -881,6 +1072,9 @@
     <div class="drawer-body">
       <div class="drawer-status" [ngClass]="'tono-' + tonosEstados[estadoDe(cita)]">
         <span class="badge">{{ etiquetaEstado(estadoDe(cita)) }}</span>
+        <span class="badge" *ngIf="cita.pacienteLlegado">En sala de espera</span>
+        <span class="badge" *ngIf="cita.enConsulta">En consulta</span>
+        <span class="badge" *ngIf="cita.pacienteAusente">Paciente ausente</span>
         <span>{{ cita.especialidad || 'Especialidad no indicada' }}</span>
       </div>
 
@@ -903,21 +1097,18 @@
       </div>
 
       <div class="drawer-section" *ngIf="accionesCita.length">
-        <h4>Avanzar flujo clínico</h4>
+        <h4>{{ esAdmin ? 'Control completo de la cita' : esRecepcionPura ? 'Control de llegada' : 'Avanzar flujo clínico' }}</h4>
         <div class="drawer-actions">
-          <button class="btn-clinical" *ngFor="let accion of accionesCita" [ngClass]="accion.tono === 'green' ? 'primary' : 'ghost'" (click)="ejecutarTransicionAgenda(accion.destino)">
+          <button class="btn-clinical" *ngFor="let accion of accionesCita" [ngClass]="accion.tono === 'green' ? 'primary' : 'ghost'" (click)="ejecutarAccionFlujo(accion.accion)">
             {{ accion.etiqueta }}
           </button>
         </div>
-        <div class="attention-row">
-          <label>Secuencia de atención</label>
-          <input type="number" min="1" [(ngModel)]="bodyUpdate.registroAtencion!.secuencia" />
-        </div>
+        <div *ngIf="respuestas['flujoCita']?.error" class="auth-error">{{ respuestas['flujoCita'].error }}</div>
       </div>
 
-      <div class="drawer-section" *ngIf="estadoDe(cita) === 'PendienteResultados'">
+      <div class="drawer-section" *ngIf="esMedico && cita.enConsulta">
         <h4>Nueva fecha de atención</h4>
-        <div class="drawer-hint">Cuando el paciente debe regresar por resultados o una nueva intervención, elija aquí la fecha de la próxima visita. Se conserva el mismo número de cita.</div>
+        <div class="drawer-hint">Si el paciente debe regresar, registre aquí la próxima visita. La cita conserva su número y vuelve a recepción.</div>
         <label>Nueva fecha y hora</label>
         <input type="datetime-local" [(ngModel)]="bodyUpdate.reprogramacion!.nuevaFechaHoraInicio" />
         <label>Motivo</label>
@@ -930,10 +1121,10 @@
           Destinatario de la simulación: <strong>{{ destinatarioReprogramacion || 'Sin destinatario registrado' }}</strong>
         </div>
         <div *ngIf="mensajeReprogramacion" class="info-banner">{{ mensajeReprogramacion }}</div>
-        <button class="btn-clinical ghost full" (click)="reprogramarCitaAgenda()">Guardar nueva fecha</button>
+        <button class="btn-clinical ghost full" (click)="ejecutarAccionFlujo('Reagendar')">Guardar nueva fecha</button>
       </div>
 
-      <div class="drawer-section" *ngIf="estadoDe(cita) === 'Concluida'">
+      <div class="drawer-section clinical-card receta-form" *ngIf="esMedico && cita.enConsulta">
         <h4>Receta médica</h4>
         <div class="receta-actions" *ngIf="recetaActivaCita; else emitirReceta">
           <button class="btn-clinical ghost" (click)="verRecetaClinica()">Ver Receta</button>
@@ -950,7 +1141,7 @@
         </ng-template>
       </div>
 
-      <div class="drawer-section documentos-clinicos">
+      <div class="drawer-section documentos-clinicos" *ngIf="esMedico">
         <h4>Resultados y documentos clínicos</h4>
         <div class="drawer-hint">Adjunte resultados de exámenes u otros documentos. Se almacenan en CitasDB y quedan disponibles en el historial del paciente.</div>
 
@@ -985,13 +1176,13 @@
         </div>
       </div>
 
-      <div class="drawer-section">
+      <div class="drawer-section" *ngIf="esMedico">
         <h4>Historial asociado</h4>
         <button class="btn-clinical ghost full" (click)="verHistorialClinico(cita)">Ver historial clínico del paciente</button>
       </div>
     </div>
 
-    <div class="drawer-footer" *ngIf="accionesCita.length">
+    <div class="drawer-footer" *ngIf="(esAdmin || !esMedico) ? estadoDe(cita) !== 'Cancelada' : accionesCita.length > 0">
       <button class="btn-clinical danger" (click)="cancelarCitaAgenda()">Cancelar cita</button>
     </div>
   </ng-container>
@@ -999,7 +1190,7 @@
 
 <!-- ======================= DRAWER DE PACIENTE ======================= -->
 <div class="drawer-backdrop" *ngIf="drawerPacienteAbierta" (click)="cerrarDrawerPaciente()"></div>
-<aside class="cita-drawer" *ngIf="drawerPacienteAbierta">
+<aside class="cita-drawer modal-blanco" *ngIf="drawerPacienteAbierta">
   <div class="drawer-header">
     <div>
       <span class="drawer-eyebrow">Ficha de paciente</span>
@@ -1064,7 +1255,7 @@
 
 <!-- ======================= DRAWER DE CREAR CITA ======================= -->
 <div class="drawer-backdrop" *ngIf="drawerNuevaCitaAbierta" (click)="cerrarNuevaCita()"></div>
-<aside class="cita-drawer nueva-cita-drawer" *ngIf="drawerNuevaCitaAbierta">
+<aside class="cita-drawer nueva-cita-drawer modal-blanco" *ngIf="drawerNuevaCitaAbierta">
   <div class="drawer-header">
     <div>
       <span class="drawer-eyebrow">Alta y agendamiento</span>
@@ -1140,17 +1331,18 @@
         </div>
         <div class="field">
           <label class="field-label">Médico</label>
-          <select class="module-select full" [(ngModel)]="nuevaCitaForm.medicoID">
+          <select class="module-select full" [(ngModel)]="nuevaCitaForm.medicoID" (ngModelChange)="onMedicoCitaChange()">
             <option *ngFor="let medico of medicosPorEspecialidad" [ngValue]="medico.id">{{ medico.nombre }}</option>
           </select>
         </div>
         <div class="field">
           <label class="field-label">Fecha</label>
-          <input class="module-input" type="date" [(ngModel)]="nuevaCitaForm.fecha" />
+          <input class="module-input" type="date" [min]="fechaMinimaCita" [(ngModel)]="nuevaCitaForm.fecha" (ngModelChange)="onFechaCitaChange()" />
         </div>
         <div class="field">
           <label class="field-label">Hora</label>
-          <input class="module-input" type="time" [(ngModel)]="nuevaCitaForm.hora" />
+          <input class="module-input" type="time" [(ngModel)]="nuevaCitaForm.hora" (ngModelChange)="onHoraCitaChange()" />
+          <small class="field-help">Jornada 08:00 – 18:00 · bloques de 30 min</small>
         </div>
         <div class="field full">
           <label class="field-label">Motivo de la cita *</label>
@@ -1165,6 +1357,30 @@
             Al crear la cita se programará automáticamente el aviso con la fecha para:
             <strong>{{ destinatarioNuevaCita || 'Sin destinatario registrado' }}</strong>
           </div>
+        </div>
+      </div>
+
+      <div class="disponibilidad-cita" [class.valido]="validacionHorarioCita.valido" [class.invalido]="!validacionHorarioCita.valido">
+        <span class="disponibilidad-icono">{{ validandoHorario ? '…' : validacionHorarioCita.valido ? '✓' : '!' }}</span>
+        <span class="disponibilidad-texto">
+          <strong>Validación del servidor</strong>
+          <small>{{ validandoHorario ? 'Consultando disponibilidad…' : validacionHorarioCita.mensaje }}</small>
+        </span>
+      </div>
+
+      <div class="drawer-hint" *ngIf="cargandoHorarios">Cargando horarios del médico…</div>
+
+      <div class="slot-block" *ngIf="horariosCita.length">
+        <div class="slot-heading">
+          <strong>Horarios del día</strong>
+          <small>08:00 – 18:00 · bloques de 30 min</small>
+        </div>
+        <div class="slot-grid">
+          <button type="button" class="slot-chip" *ngFor="let slot of horariosCita"
+                  [class.activo]="slot.seleccionado" [class.ocupado]="!slot.disponible"
+                  [disabled]="!slot.disponible" (click)="seleccionarHorario(slot.hora)">
+            {{ slot.hora }}
+          </button>
         </div>
       </div>
     </div>
@@ -1182,7 +1398,7 @@
 
   <div class="drawer-footer drawer-footer-actions">
     <button class="btn-clinical ghost" (click)="cerrarNuevaCita()">Cancelar</button>
-    <button class="btn-clinical primary" (click)="crearCitaCompleta()" [disabled]="guardandoNuevaCita">
+    <button class="btn-clinical primary" (click)="crearCitaCompleta()" [disabled]="guardandoNuevaCita || validandoHorario || !validacionHorarioCita.valido">
       {{ guardandoNuevaCita ? 'Creando…' : 'Crear cita y notificar' }}
     </button>
   </div>
@@ -1251,6 +1467,9 @@
       </button>
       <button class="ctrl-tab" [class.active]="activeSection === 'notificaciones'" (click)="activeSection = 'notificaciones'">
         🔔 NotificacionesController
+      </button>
+      <button class="ctrl-tab" [class.active]="activeSection === 'observabilidad'" (click)="activeSection = 'observabilidad'">
+        🛡️ Observabilidad / Auth
       </button>
     </div>
 
@@ -2235,6 +2454,173 @@
       </div>
     </section>
 
+    <!-- ========================================== -->
+    <!-- GRUPO 7: OBSERVABILIDAD / AUTH              -->
+    <!-- SIMULADO - HISTORIAL DEMO                  -->
+    <!-- ========================================== -->
+    <section *ngIf="activeSection === 'observabilidad'" class="controller-block">
+      <div class="controller-heading">
+        <h2>Observabilidad / Auth</h2>
+        <span class="controller-desc">Historial SIMULADO - HISTORIAL DEMO y métricas operativas. Todas las consultas son de solo lectura; el token se toma de medicare.hub.token.</span>
+      </div>
+
+      <div class="endpoint-card post" [class.open]="endpointAbierto === 'obsLogin'">
+        <div class="endpoint-summary" (click)="toggleEndpoint('obsLogin')">
+          <span class="method post">POST</span><span class="path">/api/auth/login</span>
+          <span class="desc">Devuelve el JWT y actualiza medicare.hub.token para las demás consultas</span>
+          <span class="toggle-icon">{{ endpointAbierto === 'obsLogin' ? '▲' : '▼' }}</span>
+        </div>
+        <div *ngIf="endpointAbierto === 'obsLogin'" class="endpoint-content">
+          <div class="form-grid-swagger">
+            <div><label>usuario</label><input type="text" [(ngModel)]="observabilidadLogin.usuario" class="input-param" /></div>
+            <div><label>contrasena</label><input type="password" [(ngModel)]="observabilidadLogin.contrasena" class="input-param" /></div>
+          </div>
+          <div class="action-bar"><button (click)="ejecutarLoginObservabilidad()" class="btn-execute post">Ejecutar (Execute)</button></div>
+          <div *ngIf="respuestas['obsLogin']" class="response-panel">
+            <div class="response-header"><span>Código HTTP: <strong>{{ respuestas['obsLogin'].status }}</strong></span></div>
+            <pre class="json-viewer">{{ (respuestas['obsLogin'].data || respuestas['obsLogin'].error) | json }}</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="endpoint-card get" [class.open]="endpointAbierto === 'obsMetricas'">
+        <div class="endpoint-summary" (click)="toggleEndpoint('obsMetricas')">
+          <span class="method get">GET</span><span class="path">/api/admin/metricas</span>
+          <span class="desc">Conteos clínicos reales + erroresHoy/tiempoPromedioRespuestaMs simulados</span>
+          <span class="toggle-icon">{{ endpointAbierto === 'obsMetricas' ? '▲' : '▼' }}</span>
+        </div>
+        <div *ngIf="endpointAbierto === 'obsMetricas'" class="endpoint-content">
+          <div class="action-bar"><button (click)="ejecutarMetricasObservabilidad()" class="btn-execute get">Ejecutar (Execute)</button></div>
+          <div *ngIf="respuestas['obsMetricas']" class="response-panel">
+            <div class="response-header"><span>Código HTTP: <strong>{{ respuestas['obsMetricas'].status }}</strong></span></div>
+            <pre class="json-viewer">{{ (respuestas['obsMetricas'].data || respuestas['obsMetricas'].error) | json }}</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="endpoint-card get" [class.open]="endpointAbierto === 'obsResumen'">
+        <div class="endpoint-summary" (click)="toggleEndpoint('obsResumen')">
+          <span class="method get">GET</span><span class="path">/api/observabilidad/resumen</span>
+          <span class="desc">Totales, resueltos y tiempo promedio de resolución del historial demo</span>
+          <span class="toggle-icon">{{ endpointAbierto === 'obsResumen' ? '▲' : '▼' }}</span>
+        </div>
+        <div *ngIf="endpointAbierto === 'obsResumen'" class="endpoint-content">
+          <div class="action-bar"><button (click)="ejecutarResumenObservabilidad()" class="btn-execute get">Ejecutar (Execute)</button></div>
+          <div *ngIf="respuestas['obsResumen']" class="response-panel">
+            <div class="response-header"><span>Código HTTP: <strong>{{ respuestas['obsResumen'].status }}</strong></span></div>
+            <pre class="json-viewer">{{ (respuestas['obsResumen'].data || respuestas['obsResumen'].error) | json }}</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="endpoint-card get" [class.open]="endpointAbierto === 'obsIncidentes'">
+        <div class="endpoint-summary" (click)="toggleEndpoint('obsIncidentes')">
+          <span class="method get">GET</span><span class="path">/api/observabilidad/incidentes</span>
+          <span class="desc">Lista filtrable por tipo, módulo y estado</span>
+          <span class="toggle-icon">{{ endpointAbierto === 'obsIncidentes' ? '▲' : '▼' }}</span>
+        </div>
+        <div *ngIf="endpointAbierto === 'obsIncidentes'" class="endpoint-content">
+          <h4>Parámetros de consulta (Query Parameters)</h4>
+          <div class="params-grid">
+            <div class="param-row">
+              <label>tipo</label>
+              <select [(ngModel)]="filtrosIncidentes.tipo" class="input-param">
+                <option value="">Todos</option>
+                <option *ngFor="let t of tiposIncidente" [value]="t">{{ t }}</option>
+              </select>
+            </div>
+            <div class="param-row">
+              <label>modulo</label>
+              <select [(ngModel)]="filtrosIncidentes.modulo" class="input-param">
+                <option value="">Todos</option>
+                <option *ngFor="let m of modulosIncidente" [value]="m">{{ m }}</option>
+              </select>
+            </div>
+            <div class="param-row">
+              <label>estado</label>
+              <select [(ngModel)]="filtrosIncidentes.estado" class="input-param">
+                <option value="">Todos</option>
+                <option *ngFor="let e of estadosIncidente" [value]="e">{{ e }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="action-bar"><button (click)="ejecutarIncidentesObservabilidad()" class="btn-execute get">Ejecutar (Execute)</button></div>
+          <div *ngIf="respuestas['obsIncidentes']" class="response-panel">
+            <div class="response-header"><span>Código HTTP: <strong>{{ respuestas['obsIncidentes'].status }}</strong></span></div>
+            <pre class="json-viewer">{{ (respuestas['obsIncidentes'].data || respuestas['obsIncidentes'].error) | json }}</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="endpoint-card get" [class.open]="endpointAbierto === 'obsIncidenteId'">
+        <div class="endpoint-summary" (click)="toggleEndpoint('obsIncidenteId')">
+          <span class="method get">GET</span><span class="path">/api/observabilidad/incidentes/&#123;id&#125;</span>
+          <span class="desc">Detalle de un incidente con traza Angular → API → BD → Angular</span>
+          <span class="toggle-icon">{{ endpointAbierto === 'obsIncidenteId' ? '▲' : '▼' }}</span>
+        </div>
+        <div *ngIf="endpointAbierto === 'obsIncidenteId'" class="endpoint-content">
+          <div class="param-row-single"><label>id (int) *</label><input type="number" [(ngModel)]="paramIncidenteId" class="input-param" /></div>
+          <div class="action-bar"><button (click)="ejecutarIncidenteObservabilidad()" class="btn-execute get">Ejecutar (Execute)</button></div>
+          <div *ngIf="respuestas['obsIncidenteId']" class="response-panel">
+            <div class="response-header"><span>Código HTTP: <strong>{{ respuestas['obsIncidenteId'].status }}</strong></span></div>
+            <pre class="json-viewer">{{ (respuestas['obsIncidenteId'].data || respuestas['obsIncidenteId'].error) | json }}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 </div>
 </div>
+
+</ng-container>
+
+<!-- =========================== LOGIN / PERFILES =========================== -->
+<ng-template #pantallaLogin>
+  <div class="auth-screen">
+    <div class="auth-card glass-card">
+      <div class="auth-brand">
+        <div class="brand-mark">✚</div>
+        <div class="brand-copy">
+          <strong>MediCore</strong>
+          <span>Centro Clínico</span>
+        </div>
+      </div>
+
+      <div class="auth-heading">
+        <div class="hero-eyebrow">Acceso al sistema</div>
+        <h1>Bienvenido de nuevo</h1>
+        <p>Seleccione el perfil e ingrese con las credenciales emitidas por el servidor. Su acceso se valida desde el token JWT.</p>
+      </div>
+
+      <form class="auth-form" (ngSubmit)="iniciarSesion()">
+        <div class="auth-field">
+          <label class="field-label" for="loginPerfil">Perfil</label>
+          <select id="loginPerfil" name="loginPerfil" class="auth-input"
+                  [ngModel]="perfilLoginSeleccionado" (ngModelChange)="onPerfilLoginChange($event)">
+            <option [ngValue]="'admin'">Administración</option>
+            <option [ngValue]="'medico'">Doctor</option>
+            <option [ngValue]="'recepcionista'">Recepción</option>
+          </select>
+        </div>
+        <div class="auth-field">
+          <label class="field-label" for="loginUsuario">Usuario</label>
+          <input id="loginUsuario" name="loginUsuario" class="auth-input" type="text"
+                 [(ngModel)]="loginUsuario" autocomplete="username" />
+        </div>
+        <div class="auth-field">
+          <label class="field-label" for="loginContrasena">Contraseña</label>
+          <input id="loginContrasena" name="loginContrasena" class="auth-input" type="password"
+                 [(ngModel)]="loginContrasena" autocomplete="current-password" />
+        </div>
+
+        <div *ngIf="loginError" class="auth-error" role="alert">{{ loginError }}</div>
+
+        <button type="submit" class="auth-submit" name="ingresar" aria-label="Ingresar al sistema" [disabled]="loginCargando">
+          <span class="auth-submit-icon" aria-hidden="true">{{ loginCargando ? '…' : '→' }}</span>
+          <span>{{ loginCargando ? 'Verificando…' : 'Ingresar al sistema' }}</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</ng-template>

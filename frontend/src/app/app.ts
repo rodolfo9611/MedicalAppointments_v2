@@ -1,13 +1,20 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { catchError, forkJoin, Observable, of } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, Observable, of, retry } from 'rxjs';
 import { environment } from '../environments/environment';
 import { CitasService } from './services/citas.service';
 import { NotificacionesService } from './services/notificaciones.service';
 import { PacientesService } from './services/pacientes.service';
 import { RecetasService } from './services/recetas.service';
 import { ReportesService } from './services/reportes.service';
+import { AuthService, SesionDemo } from './services/auth.service';
+import {
+  DisponibilidadService,
+  SlotHorario,
+  ValidacionHorario
+} from './services/disponibilidad.service';
 import {
   Cita,
   DocumentoClinico,
@@ -35,10 +42,19 @@ import {
 } from './models/receta.model';
 import { DashboardResponse, ReporteFiltros, ReporteRow } from './models/reportes.model';
 
-type Seccion = 'pacientes' | 'citas' | 'estados' | 'recetas' | 'reportes' | 'notificaciones';
-type SeccionClinica = 'dashboard' | 'agenda' | 'pacientes' | 'historial' | 'recetas' | 'notificaciones' | 'reportes';
+type Seccion = 'pacientes' | 'citas' | 'estados' | 'recetas' | 'reportes' | 'notificaciones' | 'observabilidad';
+type SeccionClinica = 'dashboard' | 'mis-metricas' | 'agenda' | 'pacientes' | 'historial' | 'recetas' | 'notificaciones' | 'reportes';
+type PerfilUsuario = 'admin' | 'medico' | 'recepcionista';
 type Respuesta = { status?: number; data?: any; error?: string; loading?: boolean };
 type Tono = 'blue' | 'cyan' | 'green' | 'amber' | 'slate' | 'violet';
+
+interface SesionUsuario {
+  usuario: string;
+  nombre?: string;
+  perfil: PerfilUsuario;
+  roles: PerfilUsuario[];
+  medicoId: number | null;
+}
 
 interface KpiDestino {
   vista: SeccionClinica;
@@ -89,6 +105,13 @@ interface ProximaCitaView {
   tono: Tono;
 }
 
+interface MisRecetaView {
+  id: number;
+  paciente: string;
+  diagnostico: string;
+  fecha: string;
+}
+
 interface PacienteCitaForm {
   modo: 'existente' | 'nuevo';
   pacienteID: number | null;
@@ -128,6 +151,7 @@ interface DiaCalendarioView {
   fecha: Date;
   numero: number;
   mesDistinto: boolean;
+  finDeSemana: boolean;
   hoy: boolean;
   citas: Cita[];
 }
@@ -136,6 +160,7 @@ interface DiaSemanaView {
   fecha: Date;
   etiqueta: string;
   numero: number;
+  finDeSemana: boolean;
   hoy: boolean;
 }
 
@@ -147,9 +172,18 @@ interface ColumnaKanbanView {
   citas: Cita[];
 }
 
+type AccionFlujoCita =
+  | 'Llegada'
+  | 'NoLlego'
+  | 'EnConsulta'
+  | 'Concluida'
+  | 'PendienteResultados'
+  | 'Ausentado'
+  | 'Reagendar';
+
 interface AccionCitaView {
   etiqueta: string;
-  destino: EstadoCitaEnum;
+  accion: AccionFlujoCita;
   tono: Tono;
 }
 
@@ -220,6 +254,20 @@ interface ReporteCategoriaView {
   color: string;
 }
 
+/** Tarjeta visual de un paciente ya ingresado dentro de Reportes. */
+interface PacienteReporteResumenView {
+  id: number;
+  nombre: string;
+  codigo: string;
+  inicial: string;
+  citas: number;
+  recetas: number;
+  notificaciones: number;
+  total: number;
+  porcentaje: number;
+  color: string;
+}
+
 interface ColumnaReporteView {
   clave: string;
   etiqueta: string;
@@ -252,10 +300,18 @@ interface PasoNavegacion {
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './app.html',
-  styleUrls: ['./app.css', './clinical.css', './agenda.css', './modules.css']
+  styleUrls: ['./app.css', './clinical.css', './agenda.css', './modules.css', './design-system.css']
 })
 export class AppComponent implements OnInit {
   activeSection: Seccion = 'citas';
+
+  // ================= LOGIN Y PERFILES =================
+  sesion: SesionUsuario | null = null;
+  loginUsuario = '';
+  loginContrasena = '';
+  loginError = '';
+  loginCargando = false;
+  perfilLogin: PerfilUsuario = 'admin';
 
   // ================= NUEVA EXPERIENCIA CLÍNICA =================
   vistaClinica: SeccionClinica = 'dashboard';
@@ -275,11 +331,23 @@ export class AppComponent implements OnInit {
   recetasDashboard: RecetaMedica[] = [];
   notificacionesDashboard: Notificacion[] = [];
   statsDashboard: StatsResponse | null = null;
+  periodoTendencia: 'semana' | 'mes' = 'semana';
+  private tendenciaCache: { clave: string; datos: TendenciaView[] } | null = null;
 
   // ========================== CREAR CITA NUEVA ===========================
   drawerNuevaCitaAbierta = false;
   guardandoNuevaCita = false;
   mensajeNuevaCita = '';
+  horariosCita: SlotHorario[] = [];
+  validacionHorarioCita: ValidacionHorario = {
+    valido: false,
+    mensaje: 'Ingrese una fecha y una hora para validar el espacio.',
+    motivo: 'sin-datos'
+  };
+  cargandoHorarios = false;
+  validandoHorario = false;
+  private secuenciaHorarios = 0;
+  private secuenciaValidacion = 0;
   resultadoNuevaCita: ResultadoNuevaCita | null = null;
   pacienteCitaForm: PacienteCitaForm = {
     modo: 'existente',
@@ -428,6 +496,14 @@ export class AppComponent implements OnInit {
   // Respuestas de cada endpoint (para mostrar Status y JSON devuelto)
   respuestas: { [key: string]: Respuesta } = {};
 
+  // SIMULADO - HISTORIAL DEMO: consola de observabilidad y autenticación.
+  observabilidadLogin = { usuario: 'admin', contrasena: '123' };
+  filtrosIncidentes = { tipo: '', modulo: '', estado: '' };
+  paramIncidenteId: number = 1;
+  readonly tiposIncidente = ['ERROR', 'ADVERTENCIA', 'LENTO'];
+  readonly modulosIncidente = ['Citas', 'Calendario', 'Recetas', 'Login', 'Doctores'];
+  readonly estadosIncidente = ['RESUELTO', 'EN REVISIÓN'];
+
   // Todas las URLs viven en environment.
   readonly baseUrls = environment.api;
   readonly estados: EstadoCita[] = ESTADOS_CITA;
@@ -562,18 +638,175 @@ export class AppComponent implements OnInit {
   paramDeleteNotifId: number = 1;
 
   constructor(
+    private http: HttpClient,
     private citasService: CitasService,
     private notificacionesService: NotificacionesService,
     private pacientesService: PacientesService,
     private recetasService: RecetasService,
-    private reportesService: ReportesService
+    private reportesService: ReportesService,
+    private authService: AuthService,
+    private disponibilidad: DisponibilidadService
   ) {}
 
   ngOnInit(): void {
-    this.cargarDashboard();
+    void this.restaurarSesion();
+  }
+
+  private async restaurarSesion(): Promise<void> {
+    const guardada = await this.authService.leerSesion();
+    if (!guardada) return;
+    this.aplicarSesion(guardada);
+    this.cargarDatosIniciales();
+  }
+
+  private cargarDatosIniciales(): void {
+    // Admin conserva métricas y reportes y además opera agenda, historial y recetas.
+    if (this.esAdmin) this.cargarDashboard();
+
+    // Doctor, recepción y superusuario trabajan con la agenda y el catálogo de pacientes.
     this.ejecutarGetAll();
-    this.cargarRecetas();
-    this.cargarRecetaActivaDeCita();
+    this.pacientesService.getAll().pipe(catchError(() => of([] as Paciente[]))).subscribe((pacientes) => {
+      this.pacientesDashboard = pacientes ?? [];
+    });
+
+    if (this.esMedico) {
+      this.cargarRecetas();
+      this.cargarRecetaActivaDeCita();
+    }
+  }
+
+  // =====================================================================
+  // LOGIN Y PERFILES DE USUARIO
+  // =====================================================================
+
+  get sesionIniciada(): boolean {
+    return this.sesion !== null;
+  }
+
+  get esAdmin(): boolean {
+    return this.sesion?.roles.includes('admin') ?? false;
+  }
+
+  /** Admin es superusuario: puede ejercer también las capacidades de Doctor. */
+  get esMedico(): boolean {
+    return (this.sesion?.roles.includes('admin') || this.sesion?.roles.includes('medico')) ?? false;
+  }
+
+  /** Admin es superusuario: puede ejercer también las capacidades de Recepción. */
+  get esRecepcionista(): boolean {
+    return (this.sesion?.roles.includes('admin') || this.sesion?.roles.includes('recepcionista')) ?? false;
+  }
+
+  get esGestionCitas(): boolean {
+    return this.esMedico || this.esRecepcionista;
+  }
+
+  get etiquetaPerfil(): string {
+    if (this.esAdmin) return 'Administración · Doctor · Recepción';
+    if (this.esMedico) return 'Doctor';
+    return 'Recepción';
+  }
+
+  get nombreUsuario(): string {
+    return this.sesion?.nombre || this.sesion?.usuario || '';
+  }
+
+  /** Inicial del usuario real (rodolfo → R, lorena → L). Las cuentas
+   *  genéricas solo muestran un icono cuando no representan a una persona. */
+  get avatarPerfil(): string {
+    const usuario = (this.sesion?.usuario ?? '').trim().toLowerCase();
+    if (usuario === 'medico') return '✚';
+    if (usuario === 'recepcionista') return '▦';
+    if (usuario === 'admin') return 'A';
+    return usuario ? usuario.charAt(0).toUpperCase() : '·';
+  }
+
+  /** El desplegable es solo una ayuda visual: no reescribe el usuario ni decide el rol. */
+  get perfilLoginSeleccionado(): PerfilUsuario {
+    return this.perfilLogin;
+  }
+
+  onPerfilLoginChange(perfil: PerfilUsuario): void {
+    this.perfilLogin = perfil;
+    this.loginUsuario = '';
+    this.loginContrasena = '';
+    this.loginError = '';
+  }
+
+  async iniciarSesion(): Promise<void> {
+    const usuario = this.loginUsuario.trim();
+    const contrasena = this.loginContrasena.trim();
+
+    if (!usuario || !contrasena) {
+      this.loginError = 'Ingrese un usuario y una contraseña para continuar.';
+      return;
+    }
+
+    this.loginCargando = true;
+    this.loginError = '';
+
+    try {
+      const sesion = await this.authService.login(usuario, contrasena);
+      this.aplicarSesion(sesion);
+      this.cargarDatosIniciales();
+    } catch (error) {
+      this.loginError = error instanceof Error ? error.message : 'No fue posible iniciar sesión.';
+    } finally {
+      this.loginCargando = false;
+    }
+  }
+
+  cerrarSesion(): void {
+    this.authService.cerrarSesion();
+    this.sesion = null;
+    this.loginUsuario = '';
+    this.loginContrasena = '';
+    this.loginError = '';
+    this.perfilLogin = 'admin';
+    this.vistaClinica = 'dashboard';
+    this.devMode = false;
+    this.sidebarAbierta = false;
+    this.pilaNavegacion = [];
+    this.drawerCitaAbierta = false;
+    this.drawerPacienteAbierta = false;
+    this.drawerNuevaCitaAbierta = false;
+  }
+
+  private aplicarSesion(sesion: SesionDemo): void {
+    this.sesion = {
+      usuario: sesion.usuario,
+      nombre: sesion.nombre,
+      perfil: sesion.rol,
+      roles: sesion.roles,
+      medicoId: sesion.medicoId
+    };
+    const admin = sesion.roles.includes('admin');
+    const medico = sesion.roles.includes('medico');
+    this.vistaClinica = admin ? 'dashboard' : medico ? 'mis-metricas' : 'agenda';
+    this.perfilLogin = sesion.rol;
+    this.devMode = false;
+    this.sidebarAbierta = false;
+    this.pilaNavegacion = [];
+    this.drawerCitaAbierta = false;
+    this.drawerPacienteAbierta = false;
+    this.drawerNuevaCitaAbierta = false;
+  }
+
+  private vistaPermitida(vista: SeccionClinica): boolean {
+    // Admin es superusuario: dashboard, reportes, agenda, pacientes, historial y recetas.
+    if (this.esAdmin) return true;
+
+    // Doctor: métricas propias y su flujo clínico. Nunca Dashboard ni Reportes.
+    if (this.esDoctorPuro) {
+      return vista === 'mis-metricas'
+        || vista === 'agenda'
+        || vista === 'pacientes'
+        || vista === 'historial'
+        || vista === 'recetas'
+        || vista === 'notificaciones';
+    }
+
+    return vista === 'agenda';
   }
 
   // =====================================================================
@@ -584,6 +817,23 @@ export class AppComponent implements OnInit {
     return this.pilaNavegacion.length > 0;
   }
 
+  /** Doctor sin rol Admin: ve sus propias métricas, nunca el Dashboard global. */
+  get esDoctorPuro(): boolean {
+    return this.esMedico && !this.esAdmin;
+  }
+
+  /** Perfil de Recepción sin other roles: trabaja solo desde la agenda. */
+  get esRecepcionPura(): boolean {
+    return this.esRecepcionista && !this.esAdmin && !this.esMedico;
+  }
+
+  /** Recepción pura nunca muestra el "Volver" de la barra/hero: al abrir
+   *  "Crear cita" se registra un paso y antes ese botón volvía a aparecer.
+   *  Los demás perfiles conservan el botón exactamente como antes. */
+  get mostrarBotonVolver(): boolean {
+    return !this.esRecepcionPura;
+  }
+
   get etiquetaPasoAnterior(): string {
     return this.pilaNavegacion.length
       ? this.pilaNavegacion[this.pilaNavegacion.length - 1].etiqueta
@@ -592,7 +842,10 @@ export class AppComponent implements OnInit {
 
   get etiquetaRetroceso(): string {
     if (this.puedeRetroceder) return `Volver a ${this.etiquetaPasoAnterior}`;
-    return this.devMode ? 'Volver a la vista clínica' : 'Volver al Dashboard';
+    if (this.devMode) return 'Volver a la vista clínica';
+    if (this.esAdmin) return 'Volver al Dashboard';
+    if (this.esDoctorPuro) return 'Volver a Mis métricas';
+    return 'Volver a la Agenda';
   }
 
   get etiquetaPasoActual(): string {
@@ -607,6 +860,7 @@ export class AppComponent implements OnInit {
     }
     const titulosCortos: Record<SeccionClinica, string> = {
       dashboard: 'Dashboard',
+      'mis-metricas': 'Mis métricas',
       agenda: 'Agenda',
       pacientes: 'Pacientes',
       historial: 'Historial',
@@ -629,6 +883,8 @@ export class AppComponent implements OnInit {
       return;
     }
 
+    if (!this.vistaPermitida(vista)) return;
+
     this.registrarPaso();
     this.irAVista(vista);
   }
@@ -640,19 +896,21 @@ export class AppComponent implements OnInit {
         this.devMode = false;
         return;
       }
-      if (this.vistaClinica !== 'dashboard') {
+      const inicio: SeccionClinica = this.esAdmin ? 'dashboard' : this.esDoctorPuro ? 'mis-metricas' : 'agenda';
+      if (this.vistaClinica !== inicio) {
         this.sidebarAbierta = false;
-        this.irAVista('dashboard');
+        this.irAVista(inicio);
       }
       return;
     }
 
     this.restaurandoNavegacion = true;
-    this.devMode = paso.devMode;
-    this.vistaClinica = paso.vista;
+    this.devMode = this.esAdmin && paso.devMode;
+    this.vistaClinica = this.vistaPermitida(paso.vista) ? paso.vista : 'agenda';
     this.drawerCitaAbierta = paso.drawer === 'cita';
     this.drawerPacienteAbierta = paso.drawer === 'paciente';
     this.drawerNuevaCitaAbierta = paso.drawer === 'nueva-cita';
+    if (!this.esGestionCitas && this.drawerPacienteAbierta) this.drawerPacienteAbierta = false;
     this.pacienteHistorialSeleccionado = paso.pacienteHistorialSeleccionado;
     this.modoAgenda = paso.modoAgenda;
     this.anioCalendario = paso.anioCalendario;
@@ -697,6 +955,7 @@ export class AppComponent implements OnInit {
   toggleDevMode(activar?: boolean): void {
     const destino = activar ?? !this.devMode;
     if (destino === this.devMode) return;
+    if (destino && !this.esAdmin) return;
 
     if (destino) {
       this.registrarPaso();
@@ -710,6 +969,7 @@ export class AppComponent implements OnInit {
   }
 
   private irAVista(vista: SeccionClinica): void {
+    if (!this.vistaPermitida(vista)) return;
     this.vistaClinica = vista;
     this.sidebarAbierta = false;
     this.drawerCitaAbierta = false;
@@ -776,17 +1036,30 @@ export class AppComponent implements OnInit {
     }
   }
 
+  /** Reintenta brevemente para tolerar servicios que aún están arrancando. */
+  private conReintento<T>(fuente: Observable<T>, fallback: T): Observable<T> {
+    return fuente.pipe(
+      retry({ count: 2, delay: 400 }),
+      catchError(() => of(fallback))
+    );
+  }
+
   cargarDashboard(): void {
+    if (!this.esAdmin) return;
     this.cargandoDashboard = true;
     this.errorDashboard = '';
 
+    // Admin es superusuario: además de Reportes carga las listas clínicas
+    // necesarias para agenda, historial y recetas.
+    const conDatosClinicos = this.esAdmin || this.esMedico || this.esRecepcionista;
+
     forkJoin({
-      resumen: this.reportesService.getDashboard().pipe(catchError(() => of(null))),
-      citas: this.citasService.getAll().pipe(catchError(() => of([] as Cita[]))),
-      pacientes: this.pacientesService.getAll().pipe(catchError(() => of([] as Paciente[]))),
-      recetas: this.recetasService.getAll().pipe(catchError(() => of([] as RecetaMedica[]))),
-      notificaciones: this.notificacionesService.getAll().pipe(catchError(() => of([] as Notificacion[]))),
-      stats: this.notificacionesService.getStats().pipe(catchError(() => of(null)))
+      resumen: this.conReintento(this.reportesService.getDashboard(), null),
+      citas: conDatosClinicos ? this.conReintento(this.citasService.getAll(), [] as Cita[]) : of([] as Cita[]),
+      pacientes: conDatosClinicos ? this.conReintento(this.pacientesService.getAll(), [] as Paciente[]) : of([] as Paciente[]),
+      recetas: this.esMedico ? this.conReintento(this.recetasService.getAll(), [] as RecetaMedica[]) : of([] as RecetaMedica[]),
+      notificaciones: conDatosClinicos ? this.conReintento(this.notificacionesService.getAll(), [] as Notificacion[]) : of([] as Notificacion[]),
+      stats: conDatosClinicos ? this.conReintento(this.notificacionesService.getStats(), null) : of(null)
     }).subscribe({
       next: (data) => {
         this.dashboard = data.resumen;
@@ -795,10 +1068,11 @@ export class AppComponent implements OnInit {
         this.recetasDashboard = data.recetas ?? [];
         this.notificacionesDashboard = data.notificaciones ?? [];
         this.statsDashboard = data.stats;
+        this.tendenciaCache = null;
         this.hoy = new Date();
         this.cargandoDashboard = false;
         if (!data.resumen) {
-          this.errorDashboard = 'No fue posible cargar el resumen ejecutivo. Los datos locales siguen disponibles.';
+          this.errorDashboard = 'No fue posible cargar el resumen ejecutivo. Verifique que el servicio de Reportes esté activo.';
         }
       },
       error: () => {
@@ -827,6 +1101,7 @@ export class AppComponent implements OnInit {
   get tituloVista(): string {
     const titulos: Record<SeccionClinica, string> = {
       dashboard: 'Dashboard Ejecutivo',
+      'mis-metricas': 'Mis métricas',
       agenda: 'Agenda Médica',
       pacientes: 'Pacientes',
       historial: 'Historial Clínico',
@@ -840,6 +1115,7 @@ export class AppComponent implements OnInit {
   get iconoVista(): string {
     const iconos: Record<SeccionClinica, string> = {
       dashboard: '◫',
+      'mis-metricas': '◫',
       agenda: '▦',
       pacientes: '◎',
       historial: '◷',
@@ -851,10 +1127,12 @@ export class AppComponent implements OnInit {
   }
 
   get numeroBadgeCitas(): number {
+    if (this.esDoctorPuro) return this.misCitas.length;
     return this.numero(this.dashboard?.citasHoy);
   }
 
   get numeroBadgePacientes(): number {
+    if (this.esDoctorPuro) return this.misPacientesAtendidos;
     return this.numero(this.dashboard?.totalPacientes);
   }
 
@@ -884,8 +1162,13 @@ export class AppComponent implements OnInit {
     const destino = kpi?.destino;
     if (!destino) return;
 
+    // Admin es superusuario: los KPI llevan a su vista clínica real.
+    const vista = this.esAdmin && !this.esGestionCitas ? 'reportes' as SeccionClinica : destino.vista;
+
     // Primero se registra el paso actual para que "Volver" regrese al Dashboard.
-    this.activarVista(destino.vista);
+    this.activarVista(vista);
+
+    if (vista !== destino.vista) return;
 
     if (destino.estado) {
       this.modoAgenda = 'kanban';
@@ -937,21 +1220,37 @@ export class AppComponent implements OnInit {
     return `conic-gradient(${segmentos.join(', ')})`;
   }
 
-  get tendenciaSemanal(): TendenciaView[] {
-    return this.construirTendencia(7, 'dia');
+  /** Una sola serie en memoria: la activa en el selector Semana/Mes. */
+  get tendenciaActiva(): TendenciaView[] {
+    const clave = `${this.periodoTendencia}|${this.dashboard ? 'api' : 'local'}|${this.citasDashboard.length}|${this.recetasDashboard.length}`;
+    if (this.tendenciaCache?.clave === clave) return this.tendenciaCache.datos;
+
+    const datos = this.periodoTendencia === 'semana'
+      ? this.construirTendencia(7, 'dia')
+      : this.construirTendencia(6, 'mes');
+    this.tendenciaCache = { clave, datos };
+    return datos;
   }
 
-  get tendenciaMensual(): TendenciaView[] {
-    return this.construirTendencia(6, 'mes');
+  get tituloTendencia(): string {
+    return this.periodoTendencia === 'semana' ? 'Tendencia semanal' : 'Tendencia mensual';
   }
 
-  get maxTendencia(): number {
-    const todos = [...this.tendenciaSemanal, ...this.tendenciaMensual];
-    return Math.max(1, ...todos.map((item) => item.total));
+  get subtituloTendencia(): string {
+    return this.periodoTendencia === 'semana'
+      ? 'Citas y recetas de los últimos 7 días'
+      : 'Comparativo de los últimos 6 meses';
+  }
+
+  cambiarPeriodoTendencia(periodo: 'semana' | 'mes'): void {
+    if (this.periodoTendencia === periodo) return;
+    this.periodoTendencia = periodo;
   }
 
   get canalesDashboard(): CanalView[] {
-    const desglose = this.statsDashboard?.desgloseCanales ?? [];
+    const desglose = this.dashboard?.desgloseCanales?.length
+      ? this.dashboard.desgloseCanales
+      : this.statsDashboard?.desgloseCanales ?? [];
     const total = desglose.reduce((sum, item) => sum + this.numero(item.cantidad), 0);
     return desglose.map((item) => {
       const cantidad = this.numero(item.cantidad);
@@ -994,10 +1293,130 @@ export class AppComponent implements OnInit {
     });
   }
 
+  // =====================================================================
+  // MIS MÉTRICAS (DOCTOR): solo su actividad, nunca la del centro.
+  // =====================================================================
+
+  private esCitaPropia(cita: Cita): boolean {
+    if (!this.esDoctorPuro) return false;
+    const medicoId = this.sesion?.medicoId;
+    if (medicoId && Number(cita.medicoID) === Number(medicoId)) return true;
+    const nombreCita = this.texto(cita.nombreMedico).toLowerCase();
+    const nombreSesion = this.texto(this.sesion?.nombre).toLowerCase();
+    return !!nombreCita && !!nombreSesion
+      && (nombreCita.includes(nombreSesion) || nombreSesion.includes(nombreCita));
+  }
+
+  private esRecetaPropia(receta: RecetaMedica): boolean {
+    if (!this.esDoctorPuro) return false;
+    const medicoId = this.sesion?.medicoId;
+    const medicoReceta = Number(receta['medicoID'] ?? receta['MedicoID'] ?? receta['medicoId'] ?? 0);
+    if (medicoId && medicoReceta && medicoReceta === Number(medicoId)) return true;
+    const nombreReceta = this.texto(receta['nombreMedico'] ?? receta['NombreMedico']).toLowerCase();
+    const nombreSesion = this.texto(this.sesion?.nombre).toLowerCase();
+    return !!nombreReceta && !!nombreSesion
+      && (nombreReceta.includes(nombreSesion) || nombreSesion.includes(nombreReceta));
+  }
+
+  get misCitas(): Cita[] {
+    return this.citasDashboard.filter((cita) => this.esCitaPropia(cita));
+  }
+
+  get misRecetas(): RecetaMedica[] {
+    return this.recetasClinicas.filter((receta) => this.esRecetaPropia(receta));
+  }
+
+  get misRecetasVigentes(): number {
+    return this.misRecetas.filter((receta) => !recetaAnulada(receta)).length;
+  }
+
+  get misCitasConcluidas(): number {
+    return this.misCitas.filter((cita) => this.estadoDe(cita) === 'Concluida').length;
+  }
+
+  get misCitasHoy(): number {
+    return this.misCitas.filter((cita) => this.esHoy(cita.fechaHoraInicio)).length;
+  }
+
+  get misPacientesAtendidos(): number {
+    const ids = this.misCitas
+      .filter((cita) => {
+        const estado = this.estadoDe(cita);
+        return estado === 'Concluida'
+          || estado === 'PendienteResultados'
+          || cita.pacienteLlegado === true
+          || cita.enConsulta === true;
+      })
+      .map((cita) => cita.pacienteID);
+    return new Set(ids).size;
+  }
+
+  get tasaConclusionPersonal(): number {
+    const total = this.misCitas.length;
+    return total ? Math.round((this.misCitasConcluidas / total) * 100) : 0;
+  }
+
+  get misCitasPorEstado(): EstadoView[] {
+    const datos = ESTADOS_CITA.map((estado) => ({
+      nombre: estado.codigo,
+      cantidad: this.misCitas.filter((cita) => this.estadoDe(cita) === estado.codigo).length
+    }));
+    const total = this.misCitas.length;
+    return datos.map((item) => ({
+      nombre: this.etiquetaEstado(item.nombre),
+      cantidad: item.cantidad,
+      color: this.coloresEstados[item.nombre],
+      porcentaje: total ? Math.round((item.cantidad / total) * 100) : 0
+    }));
+  }
+
+  get misProximasCitas(): ProximaCitaView[] {
+    const ahora = Date.now();
+    return this.misCitas
+      .filter((cita) => {
+        const estado = this.estadoDe(cita);
+        if (estado === 'Cancelada' || estado === 'Concluida') return false;
+        const fecha = this.fechaDe(cita.fechaHoraInicio);
+        return !fecha || fecha.getTime() >= ahora - 86400000;
+      })
+      .sort((a, b) => (this.fechaDe(a.fechaHoraInicio)?.getTime() ?? 0) - (this.fechaDe(b.fechaHoraInicio)?.getTime() ?? 0))
+      .slice(0, 4)
+      .map((cita) => {
+        const estado = this.estadoDe(cita);
+        return {
+          citaID: Number(cita.citaID ?? 0),
+          paciente: this.nombrePaciente(cita.pacienteID),
+          medico: this.medicoVisible(cita),
+          especialidad: cita.especialidad || 'Especialidad no indicada',
+          fecha: this.formatearFechaCorta(cita.fechaHoraInicio),
+          hora: cita.hora || this.formatearHora(cita.fechaHoraInicio),
+          estado: this.etiquetaEstado(estado),
+          tono: this.tonosEstados[estado]
+        };
+      });
+  }
+
+  get misRecetasRecientes(): MisRecetaView[] {
+    return this.misRecetas
+      .filter((receta) => !recetaAnulada(receta))
+      .sort((a, b) => {
+        const fechaA = this.fechaDe(a.fechaEmision || a.fechaCreacion)?.getTime() ?? 0;
+        const fechaB = this.fechaDe(b.fechaEmision || b.fechaCreacion)?.getTime() ?? 0;
+        return fechaB - fechaA;
+      })
+      .slice(0, 4)
+      .map((receta) => ({
+        id: Number(idReceta(receta) ?? 0),
+        paciente: this.nombrePaciente(Number(receta.pacienteID ?? receta.pacienteId ?? 0)),
+        diagnostico: this.texto(receta.diagnostico) || 'Consulta general',
+        fecha: this.formatearFechaCorta(receta.fechaEmision || receta.fechaCreacion || '')
+      }));
+  }
+
   get actividadReciente(): ActividadView[] {
     const actividad: ActividadView[] = [];
 
-    this.citasDashboard.slice(-3).forEach((cita) => {
+    this.citasDashboard.slice(-2).forEach((cita) => {
       actividad.push({
         icono: '◷',
         titulo: `Cita #${cita.citaID ?? ''} · ${this.etiquetaEstado(this.estadoDe(cita))}`,
@@ -1007,7 +1426,7 @@ export class AppComponent implements OnInit {
       });
     });
 
-    this.recetasDashboard.slice(-3).forEach((receta) => {
+    this.recetasDashboard.slice(-2).forEach((receta) => {
       actividad.push({
         icono: '℞',
         titulo: 'Receta médica emitida',
@@ -1017,7 +1436,7 @@ export class AppComponent implements OnInit {
       });
     });
 
-    this.notificacionesDashboard.slice(-3).forEach((notificacion) => {
+    this.notificacionesDashboard.slice(-2).forEach((notificacion) => {
       actividad.push({
         icono: '✉',
         titulo: `Notificación ${this.texto(notificacion.estado).toLowerCase()}`,
@@ -1030,7 +1449,7 @@ export class AppComponent implements OnInit {
     return actividad
       .filter((item) => !!item.fecha)
       .sort((a, b) => (this.fechaDe(b.fecha)?.getTime() ?? 0) - (this.fechaDe(a.fecha)?.getTime() ?? 0))
-      .slice(0, 6);
+      .slice(0, 4);
   }
 
   // =====================================================================
@@ -1077,6 +1496,7 @@ export class AppComponent implements OnInit {
         fecha,
         numero: fecha.getDate(),
         mesDistinto: fecha.getMonth() !== this.mesCalendario,
+        finDeSemana: fecha.getDay() === 0 || fecha.getDay() === 6,
         hoy: this.claveDia(hoy) === clave,
         citas: this.citasAgendaFiltradas.filter((cita) => this.claveDia(cita.fechaHoraInicio) === clave)
       };
@@ -1091,6 +1511,7 @@ export class AppComponent implements OnInit {
         fecha,
         etiqueta: new Intl.DateTimeFormat('es-ES', { weekday: 'short' }).format(fecha).replace('.', ''),
         numero: fecha.getDate(),
+        finDeSemana: fecha.getDay() === 0 || fecha.getDay() === 6,
         hoy: indice === 0
       };
     });
@@ -1111,27 +1532,45 @@ export class AppComponent implements OnInit {
   }
 
   get accionesCita(): AccionCitaView[] {
-    const actual = this.citaDrawer ? this.estadoDe(this.citaDrawer) : 'Agendada';
-    switch (actual) {
-      case 'Agendada':
-        return [
-          { etiqueta: 'Marcar como Citada', destino: 'Citada', tono: 'cyan' },
-          { etiqueta: 'Pendiente de resultados', destino: 'PendienteResultados', tono: 'amber' },
-          { etiqueta: 'Concluir atención', destino: 'Concluida', tono: 'green' }
+    const cita = this.citaDrawer;
+    if (!cita) return [];
+
+    const estado = this.estadoDe(cita);
+    if (estado === 'Cancelada' || cita.pacienteAusente) return [];
+
+    const llegada: AccionCitaView[] =
+      !cita.pacienteLlegado && ['Agendada', 'Citada'].includes(estado)
+        ? [
+            { etiqueta: 'Paciente llegó', accion: 'Llegada', tono: 'green' },
+            { etiqueta: 'Paciente no llegó', accion: 'NoLlego', tono: 'slate' }
+          ]
+        : [];
+
+    // Recepción pura: solo controla la sala de espera; nunca entra a consulta.
+    if (this.esRecepcionPura) return llegada;
+
+    const accionesConsulta: AccionCitaView[] = !cita.enConsulta
+      ? [{ etiqueta: 'Iniciar consulta', accion: 'EnConsulta', tono: 'blue' }]
+      : [
+          { etiqueta: 'Concluir atención', accion: 'Concluida', tono: 'green' },
+          { etiqueta: 'Pendiente de resultados', accion: 'PendienteResultados', tono: 'amber' },
+          { etiqueta: 'Paciente ausente', accion: 'Ausentado', tono: 'slate' },
+          { etiqueta: 'Reagendar', accion: 'Reagendar', tono: 'blue' }
         ];
-      case 'Citada':
-        return [
-          { etiqueta: 'Pendiente de resultados', destino: 'PendienteResultados', tono: 'amber' },
-          { etiqueta: 'Concluir atención', destino: 'Concluida', tono: 'green' }
-        ];
-      case 'PendienteResultados':
-        return [
-          { etiqueta: 'Marcar como Citada', destino: 'Citada', tono: 'cyan' },
-          { etiqueta: 'Concluir atención', destino: 'Concluida', tono: 'green' }
-        ];
-      default:
-        return [];
+
+    // Admin: unión de Recepción y Doctor. Primero registra la llegada y
+    // después habilita el flujo clínico completo sobre cualquier cita.
+    if (this.esAdmin) {
+      if (llegada.length) return llegada;
+      return cita.pacienteLlegado ? accionesConsulta : [];
     }
+
+    // Doctor: solo sus citas, siempre después de la llegada registrada.
+    if (this.esMedico) {
+      return cita.pacienteLlegado ? accionesConsulta : [];
+    }
+
+    return [];
   }
 
   get citaDrawer(): Cita | null {
@@ -1254,6 +1693,7 @@ export class AppComponent implements OnInit {
   archivoDocumento: File | null = null;
 
   cargarDocumentosCita(): void {
+    if (!this.esMedico) return;
     const id = Number(this.citaDrawer?.citaID ?? 0);
     if (!id) return;
     this.documentosCargando = true;
@@ -1333,6 +1773,57 @@ export class AppComponent implements OnInit {
     this.paramHistorialPacienteId = this.pacienteHistorialSeleccionado;
     this.drawerCitaAbierta = false;
     this.irAVista('historial');
+  }
+
+  /** Ejecuta una acción del flujo clínico usando el endpoint dedicado del backend. */
+  ejecutarAccionFlujo(accion: AccionFlujoCita): void {
+    const cita = this.citaDrawer;
+    if (!cita?.citaID) return;
+
+    let motivo = this.bodyUpdate.observaciones?.trim() || undefined;
+    let nuevaFechaHoraInicio: string | undefined;
+    let nuevaFechaHoraFin: string | undefined;
+
+    if (accion === 'Reagendar') {
+      const reprogramacion = this.bodyUpdate.reprogramacion;
+      if (!reprogramacion?.nuevaFechaHoraInicio || !reprogramacion.motivo?.trim()) {
+        this.respuestas['flujoCita'] = {
+          status: 400,
+          error: 'Indique la nueva fecha y el motivo antes de reagendar.'
+        };
+        return;
+      }
+      nuevaFechaHoraInicio = reprogramacion.nuevaFechaHoraInicio;
+      nuevaFechaHoraFin = reprogramacion.nuevaFechaHoraFin || undefined;
+      motivo = reprogramacion.motivo.trim();
+    }
+
+    this.respuestas['flujoCita'] = { loading: true };
+    this.citasService
+      .ejecutarFlujo(Number(cita.citaID), accion, motivo, nuevaFechaHoraInicio, nuevaFechaHoraFin)
+      .subscribe({
+        next: (actualizada) => {
+          this.respuestas['flujoCita'] = { status: 200, data: actualizada };
+          this.citaSeleccionada = actualizada;
+          this.estadoActualSeleccionado = this.estadoDe(actualizada);
+          this.citasDashboard = this.citasDashboard.map((item) =>
+            Number(item.citaID) === Number(actualizada.citaID) ? actualizada : item
+          );
+          this.avisoPrincipal = `Cita #${actualizada.citaID} actualizada correctamente.`;
+          this.mensajeReprogramacion = accion === 'Reagendar'
+            ? 'La cita volvió a recepción con la nueva fecha registrada.'
+            : '';
+          if (accion === 'EnConsulta' || accion === 'Concluida') {
+            this.cargarRecetaActivaDeCita();
+          }
+        },
+        error: (error: unknown) => {
+          this.respuestas['flujoCita'] = {
+            status: 400,
+            error: error instanceof Error ? error.message : 'No fue posible ejecutar la acción.'
+          };
+        }
+      });
   }
 
   ejecutarTransicionAgenda(destino: EstadoCitaEnum): void {
@@ -1522,10 +2013,11 @@ export class AppComponent implements OnInit {
     return idReceta(this.recetaActivaDeCita) ?? this.ultimaRecetaId;
   }
 
-  /** Emitir Receta solo para citas Concluida y cuando el endpoint devolvió 404. */
+  /** La receta solo se habilita mientras la cita está EN CONSULTA y no tiene receta activa. */
   get puedeEmitirReceta(): boolean {
+    const cita = this.citaDrawer;
     return (
-      this.estadoActualSeleccionado === 'Concluida' &&
+      !!cita?.enConsulta &&
       this.recetaActivaConsultada &&
       !this.recetaActivaCita
     );
@@ -1545,6 +2037,7 @@ export class AppComponent implements OnInit {
   }
 
   cargarRecetas(): void {
+    if (!this.esMedico) return;
     this.recetasCargando = true;
     this.recetasService
       .getPaged(1, 100, undefined, '', undefined, undefined, true)
@@ -1565,7 +2058,7 @@ export class AppComponent implements OnInit {
 
   /** 404 => null => se habilita "Emitir Receta"; 200 => se muestran Ver/Imprimir. */
   private cargarRecetaActivaDeCita(): void {
-    if (!this.paramPutId) return;
+    if (!this.esMedico || !this.paramPutId) return;
     this.recetaActivaConsultada = false;
     this.recetaActivaCita = null;
     this.recetasService.getActivaPorCitaSeguro(this.paramPutId).subscribe({
@@ -1587,6 +2080,8 @@ export class AppComponent implements OnInit {
   ejecutarGetAll(): void {
     this.ejecutar('getAll', this.citasService.getAll(), 200, (data) => {
       this.resultadoGetAll = data;
+      // La agenda (calendario y kanban) se alimenta de este mismo listado.
+      this.citasDashboard = data ?? [];
     });
   }
 
@@ -1921,6 +2416,72 @@ export class AppComponent implements OnInit {
     });
   }
 
+  // =====================================================================
+  // OBSERVABILIDAD / AUTH (SIMULADO - HISTORIAL DEMO)
+  // =====================================================================
+
+  ejecutarLoginObservabilidad(): void {
+    this.ejecutar(
+      'obsLogin',
+      this.http.post<any>(`${this.baseUrls.auth}/auth/login`, this.observabilidadLogin),
+      200,
+      (data) => {
+        if (data?.token) localStorage.setItem('medicare.hub.token', data.token);
+      }
+    );
+  }
+
+  ejecutarMetricasObservabilidad(): void {
+    this.ejecutar(
+      'obsMetricas',
+      this.http.get<any>(`${this.baseUrls.auth}/admin/metricas`, { headers: this.headersObservabilidad() }),
+      200
+    );
+  }
+
+  ejecutarResumenObservabilidad(): void {
+    this.ejecutar(
+      'obsResumen',
+      this.http.get<any>(`${this.baseUrls.auth}/observabilidad/resumen`, { headers: this.headersObservabilidad() }),
+      200
+    );
+  }
+
+  ejecutarIncidentesObservabilidad(): void {
+    let params = new HttpParams();
+    if (this.filtrosIncidentes.tipo) params = params.set('tipo', this.filtrosIncidentes.tipo);
+    if (this.filtrosIncidentes.modulo) params = params.set('modulo', this.filtrosIncidentes.modulo);
+    if (this.filtrosIncidentes.estado) params = params.set('estado', this.filtrosIncidentes.estado);
+
+    this.ejecutar(
+      'obsIncidentes',
+      this.http.get<any[]>(`${this.baseUrls.auth}/observabilidad/incidentes`, {
+        headers: this.headersObservabilidad(),
+        params
+      }),
+      200
+    );
+  }
+
+  ejecutarIncidenteObservabilidad(): void {
+    this.ejecutar(
+      'obsIncidenteId',
+      this.http.get<any>(
+        `${this.baseUrls.auth}/observabilidad/incidentes/${this.paramIncidenteId}`,
+        { headers: this.headersObservabilidad() }
+      ),
+      200
+    );
+  }
+
+  private headersObservabilidad(): HttpHeaders {
+    const token = localStorage.getItem('medicare.hub.token') ?? '';
+    return new HttpHeaders({
+      Authorization: `Bearer ${token}`,
+      'X-Trace-Id': `dev-console-${Date.now()}`
+    });
+  }
+
   ejecutarReporte(tipo: 'pacientes' | 'citas' | 'recetas' | 'notificaciones'): void {
     const clave = `reporte${tipo.charAt(0).toUpperCase()}${tipo.slice(1)}`;
     const filtros = this.filtrosPara(tipo);
@@ -2141,6 +2702,107 @@ export class AppComponent implements OnInit {
     return canal === 'Email' ? this.texto(paciente?.correoElectronico) : this.texto(paciente?.telefono);
   }
 
+  get fechaMinimaCita(): string {
+    return this.fechaInput(new Date());
+  }
+
+  /** La jornada, los bloques y los solapes los resuelve el microservicio de Citas. */
+  private actualizarDisponibilidad(): void {
+    this.cargarHorarios();
+    this.validarHorario();
+  }
+
+  cargarHorarios(): void {
+    const medicoID = Number(this.nuevaCitaForm.medicoID);
+    const fecha = this.nuevaCitaForm.fecha;
+    if (!medicoID || !fecha) {
+      this.horariosCita = [];
+      return;
+    }
+
+    const secuencia = ++this.secuenciaHorarios;
+    this.cargandoHorarios = true;
+    this.disponibilidad.obtenerSlots(medicoID, fecha).subscribe({
+      next: (slots) => {
+        if (secuencia !== this.secuenciaHorarios) return;
+        this.horariosCita = slots.map((slot) => ({
+          ...slot,
+          seleccionado: slot.hora === this.nuevaCitaForm.hora
+        }));
+        this.cargandoHorarios = false;
+      },
+      error: () => {
+        if (secuencia !== this.secuenciaHorarios) return;
+        this.horariosCita = [];
+        this.cargandoHorarios = false;
+      }
+    });
+  }
+
+  validarHorario(): void {
+    const medicoID = Number(this.nuevaCitaForm.medicoID);
+    const fecha = this.nuevaCitaForm.fecha;
+    const hora = this.nuevaCitaForm.hora;
+    if (!medicoID || !fecha || !hora) {
+      this.validacionHorarioCita = {
+        valido: false,
+        mensaje: 'Ingrese una fecha y una hora para validar el espacio.',
+        motivo: 'sin-datos'
+      };
+      return;
+    }
+
+    const secuencia = ++this.secuenciaValidacion;
+    this.validandoHorario = true;
+    this.disponibilidad.validar(medicoID, fecha, hora).subscribe({
+      next: (resultado) => {
+        if (secuencia !== this.secuenciaValidacion) return;
+        this.validacionHorarioCita = resultado;
+        this.validandoHorario = false;
+      },
+      error: () => {
+        if (secuencia !== this.secuenciaValidacion) return;
+        this.validacionHorarioCita = {
+          valido: false,
+          mensaje: 'No fue posible validar el horario con el servidor.',
+          motivo: 'sin-datos'
+        };
+        this.validandoHorario = false;
+      }
+    });
+  }
+
+  onFechaCitaChange(): void {
+    this.mensajeNuevaCita = '';
+    this.actualizarDisponibilidad();
+  }
+
+  onMedicoCitaChange(): void {
+    this.mensajeNuevaCita = '';
+    this.actualizarDisponibilidad();
+  }
+
+  onHoraCitaChange(): void {
+    this.mensajeNuevaCita = '';
+    this.actualizarSeleccionSlot();
+    this.validarHorario();
+  }
+
+  private actualizarSeleccionSlot(): void {
+    this.horariosCita = this.horariosCita.map((slot) => ({
+      ...slot,
+      seleccionado: slot.hora === this.nuevaCitaForm.hora
+    }));
+  }
+
+  seleccionarHorario(hora: string): void {
+    if (!this.horariosCita.find((slot) => slot.hora === hora)?.disponible) return;
+    this.nuevaCitaForm.hora = hora;
+    this.actualizarSeleccionSlot();
+    this.mensajeNuevaCita = '';
+    this.validarHorario();
+  }
+
   abrirNuevaCita(): void {
     if (!this.drawerNuevaCitaAbierta) this.registrarPaso();
 
@@ -2163,11 +2825,18 @@ export class AppComponent implements OnInit {
       motivo: '',
       canalNotificacion: 'WhatsApp'
     };
+    this.horariosCita = [];
+    this.validacionHorarioCita = {
+      valido: false,
+      mensaje: 'Validando horario con el servidor…',
+      motivo: 'sin-datos'
+    };
     this.mensajeNuevaCita = '';
     this.resultadoNuevaCita = null;
     this.avisoPrincipal = '';
     this.drawerNuevaCitaAbierta = true;
     this.sidebarAbierta = false;
+    this.actualizarDisponibilidad();
   }
 
   cerrarNuevaCita(): void {
@@ -2186,9 +2855,10 @@ export class AppComponent implements OnInit {
   onEspecialidadNuevaCitaChange(): void {
     const primera = this.medicosPorEspecialidad[0];
     this.nuevaCitaForm.medicoID = primera?.id ?? 1;
+    this.actualizarDisponibilidad();
   }
 
-  crearCitaCompleta(): void {
+  async crearCitaCompleta(): Promise<void> {
     this.mensajeNuevaCita = '';
     this.resultadoNuevaCita = null;
 
@@ -2199,6 +2869,24 @@ export class AppComponent implements OnInit {
       this.mensajeNuevaCita = 'Seleccione la fecha y la hora de la cita.';
       return;
     }
+    // La validación definitiva se repite en el servidor justo antes de dar de alta la cita.
+    this.validandoHorario = true;
+    try {
+      const horario = await firstValueFrom(
+        this.disponibilidad.validar(Number(cita.medicoID), cita.fecha, cita.hora)
+      );
+      this.validacionHorarioCita = horario;
+      if (!horario.valido) {
+        this.mensajeNuevaCita = horario.mensaje;
+        return;
+      }
+    } catch {
+      this.mensajeNuevaCita = 'No fue posible validar el horario con el servidor. Intente nuevamente.';
+      return;
+    } finally {
+      this.validandoHorario = false;
+    }
+
     if (!cita.motivo.trim()) {
       this.mensajeNuevaCita = 'Indique el motivo de la cita.';
       return;
@@ -2262,6 +2950,7 @@ export class AppComponent implements OnInit {
         error: (err: { error?: { message?: string }; message?: string }) => {
           this.guardandoNuevaCita = false;
           this.mensajeNuevaCita = err?.error?.message || err?.message || 'No fue posible crear la cita.';
+          this.validarHorario();
         }
       });
     };
@@ -2315,16 +3004,15 @@ export class AppComponent implements OnInit {
     canal: string,
     especialidad: string
   ): void {
+    // Recepción pura no tiene acceso al microservicio de notificaciones;
+    // Admin sí, porque actúa también como Doctor.
+    if (!this.esMedico) {
+      this.finalizarNuevaCita(citaID, fechaHoraInicio, nombrePaciente, especialidad, canal, '', false);
+      return;
+    }
+
     if (!destinatario) {
-      this.finalizarNuevaCita(
-        citaID,
-        fechaHoraInicio,
-        nombrePaciente,
-        especialidad,
-        canal,
-        '',
-        false
-      );
+      this.finalizarNuevaCita(citaID, fechaHoraInicio, nombrePaciente, especialidad, canal, '', false);
       return;
     }
 
@@ -2375,17 +3063,25 @@ export class AppComponent implements OnInit {
     this.guardandoNuevaCita = false;
 
     const fechaHora = `${this.formatearFechaCorta(fechaHoraInicio)} a las ${this.formatearHora(fechaHoraInicio)}`;
-    const detalle = notificacionRegistrada
-      ? `Registro completado: ${nombrePaciente} · ${especialidad} · aviso por ${canal} para ${destinatario}.`
-      : destinatario
-        ? `Registro completado: ${nombrePaciente} · ${especialidad}. No se pudo registrar el aviso por ${canal}.`
-        : `Registro completado: ${nombrePaciente} · ${especialidad}. Sin destinatario para el aviso por ${canal}.`;
+    const detalle = !this.esMedico
+      ? `Registro completado: ${nombrePaciente} · ${especialidad}. El aviso automático no está disponible para el perfil recepcionista.`
+      : notificacionRegistrada
+        ? `Registro completado: ${nombrePaciente} · ${especialidad} · aviso por ${canal} para ${destinatario}.`
+        : destinatario
+          ? `Registro completado: ${nombrePaciente} · ${especialidad}. No se pudo registrar el aviso por ${canal}.`
+          : `Registro completado: ${nombrePaciente} · ${especialidad}. Sin destinatario para el aviso por ${canal}.`;
 
     this.avisoPrincipal = `Cita #${citaID} creada para ${fechaHora}. ${detalle}`;
     this.cerrarNuevaCita();
 
-    this.cargarDashboard();
-    this.cargarNotificacionesClinicas();
+    if (this.esMedico) {
+      this.cargarDashboard();
+      this.cargarNotificacionesClinicas();
+    } else {
+      this.citasService.getAll().pipe(catchError(() => of([] as Cita[]))).subscribe((citas) => {
+        this.citasDashboard = citas ?? [];
+      });
+    }
     this.ejecutarGetPacientes();
   }
 
@@ -2780,6 +3476,7 @@ export class AppComponent implements OnInit {
   }
 
   cargarNotificacionesClinicas(): void {
+    if (!this.esMedico) return;
     forkJoin({
       lista: this.notificacionesService.getAll().pipe(catchError(() => of([] as Notificacion[]))),
       stats: this.notificacionesService.getStats().pipe(catchError(() => of(null)))
@@ -2853,8 +3550,10 @@ export class AppComponent implements OnInit {
       case 'pacientes':
         return [
           { clave: 'PacienteID', etiqueta: 'ID' },
+          { clave: 'CodigoPaciente', etiqueta: 'Código' },
           { clave: 'NombreCompleto', etiqueta: 'Paciente' },
           { clave: 'DocumentoIdentidad', etiqueta: 'Documento' },
+          { clave: 'Telefono', etiqueta: 'Teléfono' },
           { clave: 'FechaNacimiento', etiqueta: 'Nacimiento' }
         ];
       case 'citas':
@@ -2921,6 +3620,44 @@ export class AppComponent implements OnInit {
       }));
   }
 
+  /** Tarjetas visuales construidas solo con los pacientes ya registrados. */
+  get reportePacientesResumen(): PacienteReporteResumenView[] {
+    const conteoCitas = this.contarPorPaciente(this.citasDashboard, (cita) => cita.pacienteID);
+    const conteoRecetas = this.contarPorPaciente(this.recetasDashboard, (receta) => receta.pacienteID ?? receta.pacienteId);
+    const conteoNotificaciones = this.contarPorPaciente(this.notificacionesDashboard, (notificacion) => notificacion.pacienteID);
+    const colores = ['#2563eb', '#0ea5e9', '#16a34a', '#7c3aed', '#f59e0b', '#0891b2'];
+
+    const datos = this.pacientesDashboard.map((paciente, indice) => {
+      const id = this.idPaciente(paciente);
+      const nombreCompleto = paciente.nombreCompleto
+        || [paciente.nombre, paciente.apellido]
+          .filter((parte) => typeof parte === 'string' && parte.trim())
+          .join(' ')
+        || `Paciente #${id}`;
+      const citas = conteoCitas.get(id) ?? 0;
+      const recetas = conteoRecetas.get(id) ?? 0;
+      const notificaciones = conteoNotificaciones.get(id) ?? 0;
+
+      return {
+        id,
+        nombre: nombreCompleto,
+        codigo: String(paciente.codigoPaciente ?? ''),
+        inicial: nombreCompleto.charAt(0).toUpperCase() || '·',
+        citas,
+        recetas,
+        notificaciones,
+        total: citas + recetas + notificaciones,
+        porcentaje: 0,
+        color: colores[indice % colores.length]
+      };
+    });
+
+    const maximo = Math.max(1, ...datos.map((item) => item.total));
+    return datos
+      .map((item) => ({ ...item, porcentaje: Math.round((item.total / maximo) * 100) }))
+      .sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'));
+  }
+
   get reporteKpis(): KpiView[] {
     const total = this.reporteFilas.length;
     switch (this.reporteActivo) {
@@ -2934,9 +3671,9 @@ export class AppComponent implements OnInit {
       case 'citas':
         return [
           { etiqueta: 'Citas', valor: total, detalle: 'En el periodo', icono: '▦', tono: 'blue' },
-          { etiqueta: 'Concluidas', valor: this.contarCampo('Estado', 'Concluida'), detalle: 'Altas clínicas', icono: '✓', tono: 'green' },
-          { etiqueta: 'En seguimiento', valor: this.contarCampo('Estado', 'PendienteResultados'), detalle: 'Pendiente de resultados', icono: '◌', tono: 'amber' },
-          { etiqueta: 'Canceladas', valor: this.contarCampo('Estado', 'Cancelada'), detalle: 'Registro histórico', icono: '×', tono: 'slate' }
+          { etiqueta: 'Concluidas', valor: this.contarEstadoReporte('Concluida'), detalle: 'Altas clínicas', icono: '✓', tono: 'green' },
+          { etiqueta: 'En seguimiento', valor: this.contarEstadoReporte('PendienteResultados'), detalle: 'Pendiente de resultados', icono: '◌', tono: 'amber' },
+          { etiqueta: 'Canceladas', valor: this.contarEstadoReporte('Cancelada'), detalle: 'Registro histórico', icono: '×', tono: 'slate' }
         ];
       case 'recetas':
         return [
@@ -3178,6 +3915,23 @@ export class AppComponent implements OnInit {
     return this.reporteFilas.filter((fila) => this.valorFila(fila, campo).toLowerCase() === valorEsperado.toLowerCase()).length;
   }
 
+  /** Cuenta estados aunque el reporte devuelva el enum como texto o como número. */
+  private contarEstadoReporte(estado: EstadoCitaEnum): number {
+    const esperado = this.etiquetaEstado(estado).toLowerCase();
+    return this.reporteFilas.filter((fila) =>
+      this.etiquetaEstadoReporte(this.valorFila(fila, 'Estado')).toLowerCase() === esperado
+    ).length;
+  }
+
+  private contarPorPaciente<T>(items: T[], obtenerId: (item: T) => unknown): Map<number, number> {
+    const conteo = new Map<number, number>();
+    items.forEach((item) => {
+      const id = Number(obtenerId(item));
+      if (Number.isFinite(id) && id > 0) conteo.set(id, (conteo.get(id) ?? 0) + 1);
+    });
+    return conteo;
+  }
+
   private contarConValor(campo: string): number {
     return this.reporteFilas.filter((fila) => {
       const valor = this.valorFila(fila, campo);
@@ -3254,6 +4008,23 @@ export class AppComponent implements OnInit {
   }
 
   private construirTendencia(cantidad: number, modo: 'dia' | 'mes'): TendenciaView[] {
+    // Reportes publica los agregados de la serie. Así el perfil Admin ve las
+    // gráficas sin recibir el detalle clínico de citas ni recetas.
+    const publicada = modo === 'dia' ? this.dashboard?.tendenciaSemanal : this.dashboard?.tendenciaMensual;
+    if (publicada?.length) {
+      const maximo = Math.max(1, ...publicada.map((punto) => this.numero(punto.total)));
+      return publicada.map((punto) => {
+        const total = this.numero(punto.total);
+        return {
+          etiqueta: punto.etiqueta,
+          citas: this.numero(punto.citas),
+          recetas: this.numero(punto.recetas),
+          total,
+          altura: Math.round((total / maximo) * 100)
+        };
+      });
+    }
+
     const base = new Date();
     const claves: Array<{ clave: string; etiqueta: string }> = [];
 

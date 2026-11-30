@@ -21,6 +21,9 @@ public sealed class CitaSnapshotDto
     public string? Especialidad { get; set; }
     public DateTime FechaHoraInicio { get; set; }
     public string? Motivo { get; set; }
+    public bool PacienteLlegado { get; set; }
+    public bool EnConsulta { get; set; }
+    public bool PacienteAusente { get; set; }
 
     public string EstadoTexto
     {

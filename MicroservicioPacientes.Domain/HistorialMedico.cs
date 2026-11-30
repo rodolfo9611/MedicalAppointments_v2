@@ -10,7 +10,7 @@ public class HistorialMedico
     public int Id { get; set; }
 
     /// <summary>Identificador del paciente propietario del evento.</summary>
-    public int PacienteId { get; set; }
+    public long PacienteId { get; set; }
 
     /// <summary>Fecha en que se registró el evento.</summary>
     public DateTime FechaRegistro { get; set; }

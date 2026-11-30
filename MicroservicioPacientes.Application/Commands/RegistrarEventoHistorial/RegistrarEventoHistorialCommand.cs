@@ -10,7 +10,7 @@ namespace MicroservicioPacientes.Application.Commands.RegistrarEventoHistorial;
 /// ya existe, para garantizar idempotencia.
 /// </summary>
 public sealed record RegistrarEventoHistorialCommand(
-    int PacienteId,
+    long PacienteId,
     EventoHistorialRequestDto Evento) : IRequest<bool>;
 
 /// <summary>Manejador de <see cref="RegistrarEventoHistorialCommand"/>.</summary>

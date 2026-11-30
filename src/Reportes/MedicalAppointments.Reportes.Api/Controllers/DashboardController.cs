@@ -1,7 +1,10 @@
 using MediatR;
 using MedicalAppointments.Reportes.Application.DTOs;
 using MedicalAppointments.Reportes.Application.Queries.Dashboard;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Nuget.Security;
+using Serilog;
 
 namespace MedicalAppointments.Reportes.Api.Controllers;
 
@@ -10,6 +13,7 @@ namespace MedicalAppointments.Reportes.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/dashboard")]
+[Authorize(Policy = Policies.Admin)]
 public sealed class DashboardController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -29,6 +33,24 @@ public sealed class DashboardController : ControllerBase
     public async Task<ActionResult<DashboardDto>> Get(CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new GetDashboardQuery(), cancellationToken);
+
+        Log.Information(
+            "Dashboard consultado por Usuario {Usuario} Rol {Rol} TraceId {TraceId}",
+            User.FindFirst("nombre")?.Value ?? User.FindFirst("sub")?.Value ?? "servicio-interno",
+            User.FindFirst("roles")?.Value ?? "-",
+            TraceId());
+
         return Ok(result);
+    }
+
+    private string TraceId()
+    {
+        if (HttpContext.Request.Headers.TryGetValue("X-Trace-Id", out var valor))
+        {
+            var traza = valor.ToString();
+            if (!string.IsNullOrWhiteSpace(traza)) return traza;
+        }
+
+        return HttpContext.TraceIdentifier;
     }
 }

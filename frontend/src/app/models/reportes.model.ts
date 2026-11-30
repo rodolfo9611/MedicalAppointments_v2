@@ -11,7 +11,18 @@ export interface DashboardResponse {
   citasHoy: number;
   recetasHoy: number;
   notificacionesHoy: number;
+  tendenciaSemanal?: TendenciaPunto[];
+  tendenciaMensual?: TendenciaPunto[];
+  desgloseCanales?: { canal: string; cantidad: number }[];
   [key: string]: unknown;
+}
+
+/** Punto agregado de una serie de tendencia publicada por Reportes. */
+export interface TendenciaPunto {
+  etiqueta: string;
+  citas: number;
+  recetas: number;
+  total: number;
 }
 
 /** Filtros compartidos por los reportes. */

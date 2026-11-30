@@ -1,10 +1,13 @@
 using MedicalAppointments.Domain.Citas.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Nuget.Security;
 
 namespace MedicalAppointments.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = Policies.Cualquiera)]
 public class EstadosCitaController : ControllerBase
 {
     private readonly IEstadoCitaRepository _estadoCitaRepository;
