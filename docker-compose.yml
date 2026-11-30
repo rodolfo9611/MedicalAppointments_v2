@@ -1,0 +1,137 @@
+name: medicare-hub
+
+x-common: &common
+  ASPNETCORE_HTTP_PORTS: "8080"
+  Jwt__Key: "${JWT_KEY:-MediCareHub_Demo_Clave_2026_Segura_1234567890}"
+  Jwt__Issuer: "MediCareHub"
+  Jwt__Audience: "MediCareHub.Client"
+  Jwt__ExpiryMinutes: "480"
+  Cors__AllowedOrigins__0: "http://localhost:4200"
+  ConnectionStrings__CitasDB: &citas-db "Server=sqlserver;Database=CitasDB;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Clinica2026!Segura};TrustServerCertificate=True;"
+  ConnectionStrings__DefaultConnection: *citas-db
+  ConnectionStrings__NotificationsDB: *citas-db
+
+x-api-urls: &api-urls
+  ApiUrls__Citas: "http://citas-api:8080"
+  ApiUrls__Pacientes: "http://pacientes-api:8080"
+  ApiUrls__Notificaciones: "http://notificaciones-api:8080"
+  ApiUrls__Recetas: "http://recetas-api:8080"
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-Clinica2026!Segura}"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  pacientes-api:
+    build:
+      context: .
+      dockerfile: docker/aspnet.Dockerfile
+      args:
+        PROJECT: MicroservicioPacientes.Api/MicroservicioPacientes.Api.csproj
+        DLL: MicroservicioPacientes.Api.dll
+    environment:
+      <<: [*common, *api-urls]
+    ports:
+      - "5015:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    healthcheck: &api-healthcheck
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  citas-api:
+    build:
+      context: .
+      dockerfile: docker/aspnet.Dockerfile
+      args:
+        PROJECT: src/MedicalAppointments.Api/MedicalAppointments.Api.csproj
+        DLL: MedicalAppointments.Api.dll
+    environment:
+      <<: [*common, *api-urls]
+    ports:
+      - "5000:8080"
+    depends_on:
+      pacientes-api:
+        condition: service_healthy
+    healthcheck: *api-healthcheck
+
+  notificaciones-api:
+    build:
+      context: .
+      dockerfile: docker/aspnet.Dockerfile
+      args:
+        PROJECT: src/Notifications/MedicalAppointments.Notifications.Api/MedicalAppointments.Notifications.Api.csproj
+        DLL: MedicalAppointments.Notifications.Api.dll
+    environment:
+      <<: [*common, *api-urls]
+      CitasApiUrl: "http://citas-api:8080"
+    ports:
+      - "5100:8080"
+    depends_on:
+      citas-api:
+        condition: service_healthy
+    healthcheck: *api-healthcheck
+
+  recetas-api:
+    build:
+      context: .
+      dockerfile: docker/aspnet.Dockerfile
+      args:
+        PROJECT: src/RecetasMedicas/MedicalAppointments.RecetasMedicas.Api/MedicalAppointments.RecetasMedicas.Api.csproj
+        DLL: MedicalAppointments.RecetasMedicas.Api.dll
+    environment:
+      <<: [*common, *api-urls]
+    ports:
+      - "5200:8080"
+    depends_on:
+      notificaciones-api:
+        condition: service_healthy
+    healthcheck: *api-healthcheck
+
+  reportes-api:
+    build:
+      context: .
+      dockerfile: docker/aspnet.Dockerfile
+      args:
+        PROJECT: src/Reportes/MedicalAppointments.Reportes.Api/MedicalAppointments.Reportes.Api.csproj
+        DLL: MedicalAppointments.Reportes.Api.dll
+    environment:
+      <<: [*common, *api-urls]
+    ports:
+      - "5300:8080"
+    depends_on:
+      recetas-api:
+        condition: service_healthy
+    healthcheck: *api-healthcheck
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "4200:80"
+    depends_on:
+      citas-api:
+        condition: service_healthy
+      reportes-api:
+        condition: service_healthy
+
+volumes:
+  sqlserver-data:
